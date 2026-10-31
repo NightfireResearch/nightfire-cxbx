@@ -3,12 +3,13 @@
 
 #include "../devtools/Demo.h"
 #include "../devtools/FileDump.h"
+#include "../devtools/LooseFiles.h"
 #include "../devtools/MenuProbe.h"
 #include "../devtools/SndTrace.h"
 #include "../engine/psiInput.h"
 #include "../ui/ui.h"
 
-#ifndef NIGHTFIRE_STANDALONE_TEST   // which has the time demos' player
+#ifndef NIGHTFIRE_STANDALONE_TEST   // which has the time demos' player and the loose files
 // No time demo: the game's own clock, the host's pads, mouse and sound device
 void Demo_Init(void) {}
 
@@ -44,6 +45,11 @@ void Demo_ObjectListsReset(void) {}
 
 int Demo_PresentEvery(void) {
     return 0;
+}
+
+// Every file from the disc's archives
+void *LooseFiles_Load(const char *, MallocFlags, int *) {
+    return NULL;
 }
 #endif
 

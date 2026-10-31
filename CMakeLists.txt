@@ -467,6 +467,7 @@ add_library(actioninject SHARED
   src/action/devtools/MPObjectivesShadow.cpp
   src/action/devtools/Teleport.cpp
   src/action/devtools/Demo.cpp
+  src/action/devtools/LooseFiles.cpp
   ${nf_action_sources}
 )
 
@@ -1347,12 +1348,13 @@ add_executable(action_standalone
   ${nf_action_resources}
 )
 # action_standalone_test is the same with the time demos' player (devtools/Demo.cpp), to play the recordings without
-# the XBE.
+# the XBE, and settings.ini's LooseFileDir (devtools/LooseFiles.cpp).
 add_executable(action_standalone_test EXCLUDE_FROM_ALL
   ${nf_action_standalone_sources}
   src/action/standalone/StandaloneMain.cpp
   src/action/standalone/NoDevtools.cpp
   src/action/devtools/Demo.cpp
+  src/action/devtools/LooseFiles.cpp
   ${nf_action_resources}
 )
 target_compile_definitions(action_standalone_test PRIVATE NIGHTFIRE_STANDALONE_TEST)

@@ -8,8 +8,12 @@
 #include "psiFile.h"
 #include "../../driving/platform/Ptr32.h"
 #include "../devtools/FileDump.h"
+#include "../devtools/LooseFiles.h"
 
 static uint8_t *allocateAndLoadFileWithinArchive(char* a, unsigned short b, int* c) {
+    void *loose = LooseFiles_Load(a, (MallocFlags)b, c);   // settings.ini LooseFileDir only
+    if (loose != NULL)
+        return (uint8_t *)loose;
 	return (uint8_t *)FS_AllocateAndLoadBlocking(a, (MallocFlags)b, c);
 }
 
