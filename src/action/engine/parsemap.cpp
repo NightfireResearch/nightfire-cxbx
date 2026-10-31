@@ -272,32 +272,6 @@ void parsemap_block_Coll_Data_New(void) {
 
 #pragma pack(push, 1)
 
-typedef struct TARGET_PLACEMENT {
-    ushort entityNum;
-    char undef[2];
-    HASHCODE glistHashcode;
-    ObjectPlacementType placementType;
-    _VECTOR pos;
-    _VECTOR rot;
-    quaternion_tag quat;
-    _VECTOR scale;                  // 0x34
-    ushort splinePoints;            // 0x40 - with a spline: the level_tag's
-    ushort splineLength;            // 0x42
-    ushort spline;                  // 0x44 - the map's path
-    char _unknown46[2];
-    uint keyCount;                  // 0x48 - the key pairs (PLACEMENT_KEY) after it
-} TARGET_PLACEMENT;
-
-typedef struct PLACEMENT_KEY {
-    uint key;
-    uint value;
-} PLACEMENT_KEY;
-
-static_assert(sizeof(TARGET_PLACEMENT) == 0x4c, "TARGET_PLACEMENT is 0x4c bytes");
-
-static_assert(offsetof(TARGET_PLACEMENT, placementType) == 0x8, "Bad offset of placementType");
-static_assert(offsetof(TARGET_PLACEMENT, pos) == 0xc, "Bad offset of pos");
-
 typedef struct {
     PlacementHeader header; // 0x00
     ushort teamId;
