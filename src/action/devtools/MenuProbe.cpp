@@ -42,7 +42,8 @@
 //     unlockstest          compare the original progress/unlock functions with ours (UnlocksShadow.cpp)
 //     loadscreentest       compare the original loading-screen image/hint/objective choice with ours (LoadScreenShadow.cpp)
 //     quit                 end the process
-//   BTN: A B X Y BLACK WHITE LT RT START BACK UP DOWN LEFT RIGHT
+//   BTN: A B X Y BLACK WHITE LT RT START BACK UP DOWN LEFT RIGHT, or the left stick pushed all the way:
+//        STICKUP STICKDOWN STICKLEFT STICKRIGHT
 //
 // The script's buttons are laid over port 0 after the game polls its pads (psiInput_PollDevices), so a run is
 // the same whatever is plugged in or whichever window is in front.
@@ -198,9 +199,11 @@ static bool __cdecl LoggedHandleMessage(uchar managerNum, M_CONTROL *control, ui
 // --- the replay --------------------------------------------------------------------------------------------------
 
 enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_BLACK, BTN_WHITE, BTN_LT, BTN_RT,       // the analog buttons, by index
-       BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_BACK, BTN_NONE };  // the digital ones
+       BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_BACK,             // the digital ones
+       BTN_STICK_UP, BTN_STICK_DOWN, BTN_STICK_LEFT, BTN_STICK_RIGHT, BTN_NONE };  // the left stick
 static const char *const kButtonNames[] = { "A", "B", "X", "Y", "BLACK", "WHITE", "LT", "RT",
-                                            "UP", "DOWN", "LEFT", "RIGHT", "START", "BACK" };
+                                            "UP", "DOWN", "LEFT", "RIGHT", "START", "BACK",
+                                            "STICKUP", "STICKDOWN", "STICKLEFT", "STICKRIGHT" };
 static const unsigned short kDigitalBits[] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 };   // UP..BACK
 
 struct Step {
@@ -559,13 +562,20 @@ static void __stdcall ScriptedPollDevices(void) {
     if (button <= BTN_RT) {
         analog[button] = 0xff;
         raw = 1u << (16 + button);
-    } else if (button != BTN_NONE) {
+    } else if (button <= BTN_BACK) {
         c->controllerState.Gamepad.wButtons |= kDigitalBits[button - BTN_UP];
         raw = kDigitalBits[button - BTN_UP];
     }
     c->controllerState.Gamepad.sThumbLX = c->controllerState.Gamepad.sThumbLY = 0;
     c->controllerState.Gamepad.sThumbRX = c->controllerState.Gamepad.sThumbRY = 0;
     c->Joystick_LX = c->Joystick_LY = c->Joystick_RX = c->Joystick_RY = 0.0f;
+    // The stick as the poll leaves it pushed all the way: -100..100 on each axis, up positive
+    switch (button) {
+    case BTN_STICK_UP:    c->controllerState.Gamepad.sThumbLY = 32767;  c->Joystick_LY = 100.0f;  break;
+    case BTN_STICK_DOWN:  c->controllerState.Gamepad.sThumbLY = -32767; c->Joystick_LY = -100.0f; break;
+    case BTN_STICK_LEFT:  c->controllerState.Gamepad.sThumbLX = -32767; c->Joystick_LX = -100.0f; break;
+    case BTN_STICK_RIGHT: c->controllerState.Gamepad.sThumbLX = 32767;  c->Joystick_LX = 100.0f;  break;
+    }
     c->prevButtons = prevHeld & raw;
     c->buttons = ~prevHeld & raw;
     c->controllerState.dwPacketNumber = g_frame;   // a new packet every frame, as a live pad reports
