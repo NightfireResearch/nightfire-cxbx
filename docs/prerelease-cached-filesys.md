@@ -329,6 +329,31 @@ step, which prints the player's place in the form `teleport` takes):
 - Pickups give the renumbered weapons ("Picked up 1x Frag Grenade").
 - The exit at (0.02, 41.34, -24.84) loads retail's next level, 0x07000016.
 
+**The way down, and the hubs' death plates.** Jumping down a hub's centre kills at once, in mid-air. That is a
+Hurt "Death Plate" (type 6, damage 1000), not fall damage. Both builds place nine of them, one on each hub's axis at
+height 38.57, 3 units under the top floor, each ±5.05 by ±4.39 across. In the older bundle they are Hurt placements
+626-634. A logged drop into hub (35.6, 35.6) touched plate 630 at (35.62, 38.57, 35.60) at height 40.1. Its collision
+fills the hub's central hole: drops 5.2 to 5.4 units off-centre land on the top ring. Under the hole there is no floor
+until the silo's bottom, at about -3. With the plates gone, the 44-unit fall deals 119 fall damage, and a full-health
+player has 100. So no lower-floor area is reached only through a plate's column; the plate only makes an unsurvivable
+fall end sooner. The older build must have killed a player there just the same.
+
+The bottom floor is reached on foot down the ladder by the start, which is in both builds. In play: from the start,
+go forward along the passage toward its first door (the "Press Action to open door" one, about ten units on). The
+ladder top is just before that door, beside the passage's side wall, and stands less than a unit above the floor, so
+it is easy to miss. It is ladder 78 at (84.53, 31.73, -2.29) and is climbable from 39.5 down to 25. At its foot, a
+door on the hub side opens onto the bottom ring of the start's hub, signed "D7A", and from there into the bottom
+floor's corridors. On the middle floor, the start ladder's room has a plain wall on the hub side; no way into that
+floor's ring was found there. The two other ladders (701 at (84.53, 31.73, 69.07) and 702 at (-13.34, 31.73, 73.33))
+end under a solid floor in their top-floor rooms, `ladderbit3_2_C` and `ladderbit2_1_C`, so they are reached from
+below. Retail places the same three ladders.
+
+`LooseFileNoDeathPlates=on` (off by default) leaves the death plates out of a loose level bundle: Hurt placements of
+type 6 are marked unplaced (type bit 0x2000), which neither placement pass creates. It is for looking down the
+shafts. The fall itself is still fatal.
+
+MenuProbe scripts can now push the left stick (`hold STICKUP N` and so on), which is how the walks above were made.
+
 Not checked: a play-through of the objectives with the drones awake, the drones' fire with their renumbered weapons
 (only that the numbers match retail's), and the lower floors' own exit (the TriggerLoadLevel at (70.93, 33.23, 0),
 which fires on switch channel 66). The places, for the F9/`teleport` tools: `17.8,32.5,35.6,1.5708,0` (middle floor),
