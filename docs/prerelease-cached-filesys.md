@@ -263,6 +263,77 @@ These are the English text banks: the pre-release's, three older ones and retail
 - About 60 older `.SFX`/`.SHF` versions survive from earlier builds.
 - They describe sound effects, not samples. Nothing reads them yet.
 
+## Playing an older level
+
+The recovered bundles are whole level bundles, in the format the game loads, so the action engine can play one in
+place of retail's. Checked with the older EvilSilo (`07000015_old_0e775000.bin`) on 31 October 2026.
+
+**How.** Copy the bundle into a folder of its own under the retail file name, add two lines to `settings.ini` (beside
+the executable, under `[Settings]`), and start the level:
+
+```
+copy C:\nightfire-prerelease\bundles\07000015_old_0e775000.bin C:\nightfire-prerelease\loose\07000015.bin
+
+LooseFileDir=C:/nightfire-prerelease/loose
+LooseFileWeapons=older
+
+cd Release
+action_standalone_test.exe -level EvilSilo
+```
+
+- `LooseFileDir` (`src/action/devtools/LooseFiles.cpp`): any file the game opens from the archives is read from that
+  folder instead when the folder has a file of that name. Everything else still comes from `filesys.dNN`, so the old
+  level runs with retail's shared bundle (07000500), front end and sounds. It works however the level is reached:
+  with `-level`, or by playing Countdown from EvilBase, whose exit loads 07000015. Unset, nothing is looked for.
+- `LooseFileWeapons=older` renumbers the weapons of the level bundles in that folder (below). Leave it out for a
+  bundle that already uses retail's numbers.
+- The keys are devtools: `action_standalone_test.exe` and the injected `action.exe` have them (build the
+  `action_standalone_test` or `action actioninject` targets); the plain `action_standalone.exe` loads everything from
+  the archives. `settings.ini` is read from the working folder, hence the `cd`.
+- Only files the game opens whole go through it (level bundles and other `psiFileOpen`/`psiFileLoad` files). Sound
+  banks and streams are read through other paths and always come from the archives.
+
+**Weapon numbers.** The older bundles' Drone `weapon` and `drawWeapon`, Pickup `weaponId` (not for keys) and Shooter
+`weapon` keys are indices into an older weapon table. With `LooseFileWeapons=older` they are renumbered as the bundle
+loads, from pairs both builds' data agree on: each pickup model placed in both an older bundle and retail (the
+5.56 mm ammo, `PICKUP_HKOICW`, `oPickup_Grenade`, `PICKUP_FlashBang`, `PICKUP_Tripbomb`, `Pickup_Crossbow` and so on)
+and the drones placed in both.
+
+| older | retail | older | retail |
+|---|---|---|---|
+| 17-20 | 18-21 | 55-56 | 58-59 |
+| 21-43 | 24-46 | 66 | 17 |
+| 52 | 53 | 69 | 71 |
+| 53 | 54 | 79 | 82 |
+| 54 | 52 | 107 | 110 |
+
+Numbers outside the table are the same in both (2, 10 and 14 are confirmed by pickups). Over the 19 older bundles
+with a map file, the renumbered keys equal retail's in 12 levels; what is left in the other seven is design
+changes (`drawWeapon` 10 -> 1 on 38 drones in 07000012 and 07000013, 10 -> 16 and 22 -> 28 on a few drones, pickups
+replaced), not numbering. EvilSilo has 29 such keys (20 drones, 8 pickups, the Shooter), and all 29 then equal
+retail's. Without the renumbering its grenade pickups give smoke grenades (retail weapon 54) instead of frag grenades
+(52), and its drones carry retail's weapons 20 and 23 instead of 21 and 26. Pre-release bundles (`_pre`) are
+numbered differently again (21 -> 22, 35 -> 36, 23 -> 24 is all their data shows) and have no table.
+
+**What was checked in the older EvilSilo** (on the runner, MenuProbe scripts with `teleport` and the new `where`
+step, which prints the player's place in the form `teleport` takes):
+
+- It loads and plays: the start, the objective ("Take the exit to Delta Sector"), the HUD. The log's warnings are the
+  ones retail's EvilSilo prints too (`EMITTER TEXTURE MISSING`, the `SPRITE HASHCODE ... NOT FOUND` list, `0x200004a
+  not loaded`); nothing asserts. Every placement's glist resolves in the bundle or in retail's 07000500.
+- The lower corridors draw and have collision. Teleported into them, the player stands on their floors and stays
+  there: the middle floor's `room_corridor_D8B_D9B` and `D9B_D12B` at height 32.5, the bottom floor's `D8A_D9A` and
+  `D6A_D9A` at 23.7; dropped into `ladderbit2_1_B` at 30, the player falls to the shaft's bottom (23.8). Their doors
+  answer "Press Action to open door". The corridors are lit redder than the top floor (the older bundle has 489
+  ambient radiators to retail's 163).
+- Pickups give the renumbered weapons ("Picked up 1x Frag Grenade").
+- The exit at (0.02, 41.34, -24.84) loads retail's next level, 0x07000016.
+
+Not checked: a play-through of the objectives with the drones awake, the drones' fire with their renumbered weapons
+(only that the numbers match retail's), and the lower floors' own exit (the TriggerLoadLevel at (70.93, 33.23, 0),
+which fires on switch channel 66). The places, for the F9/`teleport` tools: `17.8,32.5,35.6,1.5708,0` (middle floor),
+`17.8,23.7,35.6,1.5708,0` (bottom floor), `0.02,41.5,-23.5,3.1416,0` (by the exit).
+
 ## Confidence
 
 - **Format, index, and the 16 cached files:** certain. The behaviour is from the original code, and every file passes
