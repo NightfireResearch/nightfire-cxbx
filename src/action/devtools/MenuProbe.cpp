@@ -204,7 +204,7 @@ static const char *const kButtonNames[] = { "A", "B", "X", "Y", "BLACK", "WHITE"
 static const unsigned short kDigitalBits[] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 };   // UP..BACK
 
 struct Step {
-    enum { WAIT, HOLD, SHOT, LOG, QUIT, GOPAGE, SECRETSTEST, FOCUS, WAITPAGE, UNLOCKSTEST, LOADSCREENTEST, POKE, RELOAD, LEVEL, TELEPORT, DUMP, OBJLOG, GFXINFO, HIDEGFX } kind;
+    enum { WAIT, HOLD, SHOT, LOG, QUIT, GOPAGE, SECRETSTEST, FOCUS, WAITPAGE, UNLOCKSTEST, LOADSCREENTEST, POKE, RELOAD, LEVEL, TELEPORT, WHERE, DUMP, OBJLOG, GFXINFO, HIDEGFX } kind;
     int button;
     unsigned frames;
     char text[96];
@@ -297,6 +297,9 @@ static bool LoadScript(const char *path) {
         } else if (_stricmp(cmd, "teleport") == 0 && n >= 2) {
             // Puts the player at x,y,z,yaw,pitch in the current level (F8's "Teleport=" part)
             s.kind = Step::TELEPORT; strncpy(s.text, a, sizeof(s.text) - 1); AddStep(s);
+        } else if (_stricmp(cmd, "where") == 0) {
+            // Prints where the player is, in the form teleport takes
+            s.kind = Step::WHERE; AddStep(s);
         } else if (_stricmp(cmd, "cheat") == 0 && n >= 2) {
             // The debug cheat menu's switches, which the retail build still honours, by name. For unattended runs
             // in levels with enemies: "nodrones" freezes every drone's AI (switch_NO_DRONES: Drone_InitComms marks
@@ -501,6 +504,16 @@ static int ScriptFrame(void) {
                 ActionTeleport_To(&place);
             else
                 printf("[menuscript] teleport: \"%s\" is not x,y,z,yaw,pitch\n", g_steps[g_stepIndex].text);
+            break;
+        }
+        case Step::WHERE: {
+            ActionPlace place;
+            if (ActionTeleport_Here(&place))
+                printf("[menuscript] f=%u where %.3f,%.3f,%.3f,%.4f,%.4f\n", g_frame, place.x, place.y, place.z,
+                       place.yaw, place.pitch);
+            else
+                printf("[menuscript] f=%u where: no player\n", g_frame);
+            fflush(stdout);
             break;
         }
         case Step::RELOAD:

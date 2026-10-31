@@ -17,6 +17,9 @@ void ActionTeleport_Tick(void);
 // Parses "x,y,z,yaw,pitch" (the level is not part of it); false if it is not that
 bool ActionTeleport_Parse(const char *text, ActionPlace *place);
 
+// Player 1's place now; false when there is no player
+bool ActionTeleport_Here(ActionPlace *place);
+
 // Puts player 1 at the place (in the current level), as the game's own Player_StandAtNewPosition does
 void ActionTeleport_To(const ActionPlace *place);
 

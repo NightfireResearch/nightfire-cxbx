@@ -88,6 +88,14 @@ static ActionPlace ReadPlace(obj_tag *player) {
     return place;
 }
 
+bool ActionTeleport_Here(ActionPlace *place) {
+    obj_tag *player = Player1();
+    if (player == NULL)
+        return false;
+    *place = ReadPlace(player);
+    return true;
+}
+
 void ActionTeleport_Tick(void) {
     static ActionPlace recorded;
     static bool haveRecorded = false;
