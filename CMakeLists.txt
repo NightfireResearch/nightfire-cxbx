@@ -466,6 +466,7 @@ add_library(actioninject SHARED
   src/action/devtools/MPObjectsShadow.cpp
   src/action/devtools/MPObjectivesShadow.cpp
   src/action/devtools/Teleport.cpp
+  src/action/devtools/PlayerTrace.cpp
   src/action/devtools/Demo.cpp
   src/action/devtools/LooseFiles.cpp
   ${nf_action_sources}

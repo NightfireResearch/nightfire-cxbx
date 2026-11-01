@@ -18,6 +18,7 @@
 //                          is timed from the page, whatever the boot took
 //     press BTN [N]        tap BTN (held 4 frames, released 4), N times
 //     hold BTN N           hold BTN for N frames
+//     down BTN / up BTN    hold BTN from here until "up BTN", together with whatever the other steps hold
 //     shot NAME            write the next frame to menu_shots/<step>_<NAME>.bmp
 //     dump                 dump the next frame with its draw trace and textures (d3d9_dump_frame_N.bmp, d3d9_trace_N.log)
 //     gfxinfo NAME         a live graphic's model: primitives, texture references, texture headers
@@ -49,6 +50,7 @@
 // the same whatever is plugged in or whichever window is in front.
 
 #include "MenuProbe.h"
+#include "PlayerTrace.h"
 #include "AllOriginal.h"
 
 #include "../../common/xbeOriginal.h"
@@ -207,7 +209,7 @@ static const char *const kButtonNames[] = { "A", "B", "X", "Y", "BLACK", "WHITE"
 static const unsigned short kDigitalBits[] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 };   // UP..BACK
 
 struct Step {
-    enum { WAIT, HOLD, SHOT, LOG, QUIT, GOPAGE, SECRETSTEST, FOCUS, WAITPAGE, UNLOCKSTEST, LOADSCREENTEST, POKE, RELOAD, LEVEL, TELEPORT, WHERE, DUMP, OBJLOG, GFXINFO, HIDEGFX } kind;
+    enum { WAIT, HOLD, SHOT, LOG, QUIT, GOPAGE, SECRETSTEST, FOCUS, WAITPAGE, UNLOCKSTEST, LOADSCREENTEST, POKE, RELOAD, LEVEL, TELEPORT, WHERE, DUMP, OBJLOG, GFXINFO, HIDEGFX, DOWN, UP } kind;
     int button;
     unsigned frames;
     char text[96];
@@ -217,6 +219,7 @@ static Step *g_steps = NULL;
 static int g_stepCount = 0, g_stepIndex = 0;
 static unsigned g_stepFrames = 0;   // frames spent in the current step
 static int g_shotCount = 0;
+static unsigned g_latched = 0;      // buttons "down" holds until "up", as bits by button
 
 static int ParseButton(const char *name) {
     for (int i = 0; i < BTN_NONE; i++)
@@ -260,6 +263,9 @@ static bool LoadScript(const char *path) {
                 s.kind = Step::HOLD; s.button = ParseButton(a); s.frames = press ? 4 : (unsigned)count; AddStep(s);
                 if (press) { s.kind = Step::WAIT; s.button = BTN_NONE; s.frames = 4; AddStep(s); }
             }
+        } else if ((_stricmp(cmd, "down") == 0 || _stricmp(cmd, "up") == 0) && n >= 2 && ParseButton(a) != BTN_NONE) {
+            // Holds a button from here on, under whatever the steps after press or hold, until "up" lets it go
+            s.kind = _stricmp(cmd, "down") == 0 ? Step::DOWN : Step::UP; s.button = ParseButton(a); AddStep(s);
         } else if (_stricmp(cmd, "objlog") == 0 && n >= 2) {
             s.kind = Step::OBJLOG; s.button = (int)strtoul(a, NULL, 0); AddStep(s);
         } else if ((_stricmp(cmd, "gfxinfo") == 0 || _stricmp(cmd, "hidegfx") == 0) && n >= 2) {
@@ -445,6 +451,12 @@ static int ScriptFrame(void) {
             printf("[menuscript] f=%u shot %s.bmp (render frame %u)\n", g_frame, name, frame);
             break;
         }
+        case Step::DOWN:
+            g_latched |= 1u << s.button;
+            break;
+        case Step::UP:
+            g_latched &= ~(1u << s.button);
+            break;
         case Step::GFXINFO:
             GfxInfo(s.text);
             break;
@@ -558,23 +570,28 @@ static void __stdcall ScriptedPollDevices(void) {
     unsigned char *analog = (unsigned char *)c->controllerState.Gamepad.bAnalogButtons;
     memset(analog, 0, 8);
     c->controllerState.Gamepad.wButtons &= ~0x3f;
-    unsigned raw = 0;
-    if (button <= BTN_RT) {
-        analog[button] = 0xff;
-        raw = 1u << (16 + button);
-    } else if (button <= BTN_BACK) {
-        c->controllerState.Gamepad.wButtons |= kDigitalBits[button - BTN_UP];
-        raw = kDigitalBits[button - BTN_UP];
-    }
     c->controllerState.Gamepad.sThumbLX = c->controllerState.Gamepad.sThumbLY = 0;
     c->controllerState.Gamepad.sThumbRX = c->controllerState.Gamepad.sThumbRY = 0;
     c->Joystick_LX = c->Joystick_LY = c->Joystick_RX = c->Joystick_RY = 0.0f;
-    // The stick as the poll leaves it pushed all the way: -100..100 on each axis, up positive
-    switch (button) {
-    case BTN_STICK_UP:    c->controllerState.Gamepad.sThumbLY = 32767;  c->Joystick_LY = 100.0f;  break;
-    case BTN_STICK_DOWN:  c->controllerState.Gamepad.sThumbLY = -32767; c->Joystick_LY = -100.0f; break;
-    case BTN_STICK_LEFT:  c->controllerState.Gamepad.sThumbLX = -32767; c->Joystick_LX = -100.0f; break;
-    case BTN_STICK_RIGHT: c->controllerState.Gamepad.sThumbLX = 32767;  c->Joystick_LX = 100.0f;  break;
+    unsigned held = g_latched | (button != BTN_NONE ? 1u << button : 0);
+    unsigned raw = 0;
+    for (int b = 0; b < BTN_NONE; b++) {
+        if (!(held & (1u << b)))
+            continue;
+        if (b <= BTN_RT) {
+            analog[b] = 0xff;
+            raw |= 1u << (16 + b);
+        } else if (b <= BTN_BACK) {
+            c->controllerState.Gamepad.wButtons |= kDigitalBits[b - BTN_UP];
+            raw |= kDigitalBits[b - BTN_UP];
+        }
+        // The stick as the poll leaves it pushed all the way: -100..100 on each axis, up positive
+        switch (b) {
+        case BTN_STICK_UP:    c->controllerState.Gamepad.sThumbLY = 32767;  c->Joystick_LY = 100.0f;  break;
+        case BTN_STICK_DOWN:  c->controllerState.Gamepad.sThumbLY = -32767; c->Joystick_LY = -100.0f; break;
+        case BTN_STICK_LEFT:  c->controllerState.Gamepad.sThumbLX = -32767; c->Joystick_LX = -100.0f; break;
+        case BTN_STICK_RIGHT: c->controllerState.Gamepad.sThumbLX = 32767;  c->Joystick_LX = 100.0f;  break;
+        }
     }
     c->prevButtons = prevHeld & raw;
     c->buttons = ~prevHeld & raw;
@@ -622,6 +639,7 @@ static void CheckLists(void) {
 
 void Devtools_Tick(void) {
     ActionTeleport_Tick();
+    PlayerTrace_Tick();
     MPMatchShadow_Tick();
 }
 
