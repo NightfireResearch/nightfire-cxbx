@@ -1,5 +1,8 @@
 # The action engine on the GameCube's data
 
+> Experimental and incomplete, not yet at the Xbox builds' standard: what each console-data build reads, what it
+> still needs and what is left, in [console-data.md](console-data.md).
+
 A spike: our action engine (action_standalone, docs/action-standalone.md) loading the GameCube version's files (the
 US release) in place of the Xbox's, behind a build switch, as docs/ps2-data.md (branch `ps2-data`) does for the
 PS2's. The game code stays the Xbox port; what changes is how the files are found and how the formats that differ

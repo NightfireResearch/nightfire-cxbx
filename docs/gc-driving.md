@@ -1,5 +1,8 @@
 # The driving engine on the GameCube's data
 
+> Experimental and incomplete, not yet at the Xbox builds' standard: what each console-data build reads, what it
+> still needs and what is left, in [console-data.md](console-data.md).
+
 A sibling of [gc-data.md](gc-data.md) and [ps2-driving.md](ps2-driving.md): our driving engine (driving_standalone,
 docs/driving/standalone.md) loading the GameCube US release's driving files in place of the Xbox's, behind a build
 switch, with the game code staying the Xbox port. It started as a scoping study (kept below) and became, on the branch

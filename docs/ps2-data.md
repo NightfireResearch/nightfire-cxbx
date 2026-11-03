@@ -1,5 +1,8 @@
 # The action engine on the PS2's data
 
+> Experimental and incomplete, not yet at the Xbox builds' standard: what each console-data build reads, what it
+> still needs and what is left, in [console-data.md](console-data.md).
+
 A side project: our action engine (action_standalone, docs/action-standalone.md) loading the PS2 version's files
 (`SLES-51258`, the European release) in place of the Xbox's, behind a build switch. The game code stays the Xbox
 port; what changes is how the files are found and how the formats that differ become what the Xbox code expects.

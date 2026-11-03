@@ -1,5 +1,8 @@
 # The driving engine on the PS2's data
 
+> Experimental and incomplete, not yet at the Xbox builds' standard: what each console-data build reads, what it
+> still needs and what is left, in [console-data.md](console-data.md).
+
 A sibling of [ps2-data.md](ps2-data.md): our driving engine (driving_standalone, docs/driving/standalone.md) loading
 the PS2 release's driving files (`SLES-51258`, the European release) in place of the Xbox's, behind a build switch,
 with the game code staying the Xbox port. It started as a scoping study (the question: does the driving engine take
