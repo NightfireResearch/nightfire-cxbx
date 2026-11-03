@@ -1169,6 +1169,10 @@ endif()
 # and committed. The DLLs are loaded at run time and copied beside the executables with FFmpeg's licence and build
 # note, so the build output is complete.
 set(NF_FFMPEG_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt CACHE PATH "FFmpeg DLLs and headers")
+if(NIGHTFIRE_ACTION_DATA_GC)   # the GameCube's movies want HVQM4 video and audio too (docs/gc-data.md)
+  set(NF_FFMPEG_GC_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt-gc CACHE PATH "FFmpeg DLLs and headers, GameCube data")
+  set(NF_FFMPEG_DIR ${NF_FFMPEG_GC_DIR})
+endif()
 if(NOT EXISTS ${NF_FFMPEG_DIR}/include/libavformat/avformat.h)
   message(FATAL_ERROR "No FFmpeg in ${NF_FFMPEG_DIR}: it is committed in third_party/ffmpeg-prebuilt, "
                       "and tools/fmv/build_ffmpeg.sh rebuilds it")
@@ -1340,6 +1344,17 @@ endif()
 if(APPLE)   # the D3D9 backend's Win32 calls, whose types are dxvk's
   list(REMOVE_ITEM nf_action_standalone_sources src/common/linux/win32Calls.cpp)
 endif()
+# The GameCube version's data in place of the Xbox's (docs/gc-data.md): its disc's loose files for the Xbox's archives,
+# each bundle converted whole as it is opened. Off, the targets are built exactly as without it.
+option(NIGHTFIRE_ACTION_DATA_GC "Action engine, standalone: load the GameCube version's data (docs/gc-data.md)" OFF)
+set(nf_action_gc_data_sources src/action/gc/GcBundle.cpp src/action/gc/GcDisc.cpp src/action/gc/GcMap.cpp
+                               src/action/gc/GcMesh.cpp src/action/gc/GcSound.cpp src/action/gc/GcTexture.cpp)
+if(NIGHTFIRE_ACTION_DATA_GC)
+  list(REMOVE_ITEM nf_action_standalone_sources src/action/engine/FS.cpp)
+  list(APPEND nf_action_standalone_sources ${nf_action_gc_data_sources} src/action/gc/GcFs.cpp
+                                           src/action/gc/GcAnim.cpp src/action/gc/GcLoader.cpp
+                                           src/action/sound/PcmBanks.cpp)
+endif()
 add_executable(action_standalone
   ${nf_action_standalone_sources}
   src/action/standalone/StandaloneMain.cpp
@@ -1371,6 +1386,9 @@ foreach(target action_standalone action_standalone_test)
     target_compile_definitions(${target} PRIVATE NIGHTFIRE_X87=1)
   else()
     target_compile_definitions(${target} PRIVATE NIGHTFIRE_X87=0)
+  endif()
+  if(NIGHTFIRE_ACTION_DATA_GC)
+    target_compile_definitions(${target} PRIVATE NIGHTFIRE_DATA_GC=1 NIGHTFIRE_DATA_PCM_BANKS=1)
   endif()
   add_dependencies(${target} preprocess)
   target_include_directories(${target} PRIVATE ${NF_FFMPEG_DIR}/include)
@@ -1411,6 +1429,17 @@ foreach(target action_standalone action_standalone_test)
     target_link_options(${target} PRIVATE -Wl,-Map,${target}.map)
   endif()
 endforeach()
+# The GameCube data's conversions run offline over an extracted GameCube disc, checked against an Xbox disc
+# (docs/gc-data.md)
+add_executable(gcdata_check EXCLUDE_FROM_ALL src/action/devtools/GcDataCheck.cpp ${nf_action_gc_data_sources}
+                                             src/action/engine/EDL.cpp src/action/engine/Inflate.cpp
+                                             src/action/util/crc.cpp src/common/sound/xadpcm.cpp
+                                             src/action/sound/PcmBanks.cpp)
+target_compile_definitions(gcdata_check PRIVATE UNICODE _UNICODE NIGHTFIRE_STANDALONE NIGHTFIRE_X87=0)
+if(NOT WIN32)
+  target_compile_options(gcdata_check PRIVATE ${NF_XBOX_ABI_OPTIONS}
+                         -include ${CMAKE_SOURCE_DIR}/src/common/linux/msvcNames.h)
+endif()
 endif()   # Windows, 64-bit Linux and macOS: the standalone action engine
 
 # The standalone driving engine (docs/driving/standalone.md): our code alone, with no Driving.xbe mapped or read, no
