@@ -93,3 +93,13 @@ limit".
 ## Structures
 
 - The PS2's camera block is 0x50 bytes, the Xbox's 0x48 (docs/nightfire-port-lifts.md).
+
+## Checked, and the same on all three
+
+- **Lip sync in play.** Outside cutscenes a face talks only when a drone says a line whose `Drone_SfxInfo` entry names
+  a speech script (`NDrone2_SpeechSFX` plays the script, which carries the line's sound, instead of the sound alone);
+  in cutscenes any script on a head with morph targets is the face's speech (`AnimFacialBlend`, engine/Anim.cpp).
+  The table has 0x15a entries on all three (PS2 0x002820f0, GameCube file offset 0x1f4a5c in Nightfire.elf), and the
+  same 61 have speech scripts: 57 in-game Castle lines (`HT_Script_Speech_CAS_IG_*`) and 4 of Mayhew's
+  (`M2_MAY_SCOLDING`). The final mission's in-game lines (`SFX_CHR_SPEECH_ISS_IG_DRA_*`) have none on any version, so
+  the face behind the glass only blinks, takes its moods and moves its eyes.
