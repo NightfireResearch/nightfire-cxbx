@@ -24,6 +24,11 @@
 #   git clone -c core.autocrlf=false --depth 1 --branch n8.1.3 https://git.ffmpeg.org/ffmpeg.git ../ffmpeg-8.1
 #   FFMPEG_SOURCE=../ffmpeg-8.1 sh tools/fmv/build_ffmpeg.sh windows-x86-gc
 #
+# "sh tools/fmv/build_ffmpeg.sh windows-x86-ps2" builds the i686 DLLs with the PS2's movies too (MPEG program streams,
+# MPEG-2 video: docs/ps2-data.md) into third_party/ffmpeg-prebuilt-ps2, for the action engine's
+# NIGHTFIRE_ACTION_DATA_PS2 build only; the default build keeps third_party/ffmpeg-prebuilt. FFMPEG_SOURCE names the
+# submodule's checkout when this one has none (a worktree).
+#
 # "sh tools/fmv/build_ffmpeg.sh windows-x86_64" builds the same DLLs for x86-64, for the 64-bit standalone driving
 # engine (docs/driving/64-bit.md), into third_party/ffmpeg-prebuilt/bin-x64 (committed too); the headers, licence
 # and README stay the i686 build's, which they match.
@@ -96,6 +101,10 @@ TRIPLE=i686-w64-mingw32
 if [ "$1" = windows-x86-gc ]; then
     COMMON="$COMMON --enable-demuxer=hvqm4 --enable-decoder=hvqm4,adpcm_ima_hvqm4"
 fi
+if [ "$1" = windows-x86-ps2 ]; then
+    # (the raw MPEG video demuxer is what the program stream demuxer probes its video streams with)
+    COMMON="$COMMON --enable-demuxer=mpegps,mpegvideo --enable-decoder=mpeg2video --enable-parser=mpegvideo"
+fi
 if [ "$1" = windows-x86_64 ]; then
     ARCH=x86_64
     TRIPLE=x86_64-w64-mingw32
@@ -141,6 +150,9 @@ OUT="$REPO/third_party/ffmpeg-prebuilt"
 if [ "$1" = windows-x86-gc ]; then
     OUT="$REPO/third_party/ffmpeg-prebuilt-gc"
 fi
+if [ "$1" = windows-x86-ps2 ]; then
+    OUT="$REPO/third_party/ffmpeg-prebuilt-ps2"
+fi
 if [ "$ARCH" = x86_64 ]; then
     rm -rf "$OUT/bin-x64"
     mkdir -p "$OUT/bin-x64"
@@ -174,6 +186,12 @@ $(cd "$REPO/$PATCHES" && ls *.patch | sed 's/^/    /')"
 GameCube's movies added (HVQM4 video, its IMA ADPCM audio).
 
 To rebuild: FFMPEG_SOURCE=<a checkout of FFmpeg n8.1.3> sh tools/fmv/build_ffmpeg.sh windows-x86-gc."
+fi
+if [ "$1" = windows-x86-ps2 ]; then
+    MORE="For the action engine's NIGHTFIRE_ACTION_DATA_PS2 build: third_party/ffmpeg-prebuilt's configuration with the PS2's
+movies added (MPEG program streams, MPEG-2 video).
+
+To rebuild: git submodule update --init third_party/ffmpeg, then sh tools/fmv/build_ffmpeg.sh windows-x86-ps2."
 fi
 cat > "$OUT/FFmpeg-README.txt" <<EOF
 These DLLs are FFmpeg $(cat "$SOURCE/RELEASE") (https://ffmpeg.org), licensed under the LGPL 2.1 or later

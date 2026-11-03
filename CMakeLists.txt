@@ -1169,7 +1169,11 @@ endif()
 # and headers in third_party/ffmpeg-prebuilt, built from the third_party/ffmpeg submodule by tools/fmv/build_ffmpeg.sh
 # and committed. The DLLs are loaded at run time and copied beside the executables with FFmpeg's licence and build
 # note, so the build output is complete.
-set(NF_FFMPEG_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt CACHE PATH "FFmpeg DLLs and headers")
+if(NIGHTFIRE_ACTION_DATA_PS2)   # the PS2's movies want MPEG program streams and MPEG-2 video too (docs/ps2-data.md)
+  set(NF_FFMPEG_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt-ps2 CACHE PATH "FFmpeg DLLs and headers" FORCE)
+else()
+  set(NF_FFMPEG_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt CACHE PATH "FFmpeg DLLs and headers")
+endif()
 if(NIGHTFIRE_ACTION_DATA_GC)   # the GameCube's movies want HVQM4 video and audio too (docs/gc-data.md)
   set(NF_FFMPEG_GC_DIR ${CMAKE_SOURCE_DIR}/third_party/ffmpeg-prebuilt-gc CACHE PATH "FFmpeg DLLs and headers, GameCube data")
   set(NF_FFMPEG_DIR ${NF_FFMPEG_GC_DIR})
@@ -1356,6 +1360,20 @@ if(NIGHTFIRE_ACTION_DATA_GC)
                                            src/action/gc/GcAnim.cpp src/action/gc/GcLoader.cpp
                                            src/action/sound/PcmBanks.cpp)
 endif()
+# The PS2 version's data in place of the Xbox's (docs/ps2-data.md): its disc's file system for the Xbox's archives,
+# and its textures and meshes converted as the level loads. Off, the targets are built exactly as without it.
+option(NIGHTFIRE_ACTION_DATA_PS2 "Action engine, standalone: load the PS2 version's data (docs/ps2-data.md)" OFF)
+if(NIGHTFIRE_ACTION_DATA_GC AND NIGHTFIRE_ACTION_DATA_PS2)
+  message(FATAL_ERROR "NIGHTFIRE_ACTION_DATA_GC and NIGHTFIRE_ACTION_DATA_PS2: one or the other")
+endif()
+set(nf_action_ps2_data_sources src/action/ps2/Ps2Disc.cpp src/action/ps2/Ps2Texture.cpp src/action/ps2/Ps2Mesh.cpp
+                                src/action/ps2/Ps2Sound.cpp)
+if(NIGHTFIRE_ACTION_DATA_PS2)
+  list(REMOVE_ITEM nf_action_standalone_sources src/action/engine/FS.cpp src/action/engine/Fmv.cpp)
+  list(APPEND nf_action_standalone_sources ${nf_action_ps2_data_sources} src/action/ps2/FS_ps2.cpp
+                                           src/action/ps2/Ps2Convert.cpp src/action/ps2/Ps2Loader.cpp src/action/ps2/Ps2ExecutableData.cpp
+                                           src/action/ps2/Fmv_ps2.cpp src/action/sound/PcmBanks.cpp)
+endif()
 add_executable(action_standalone
   ${nf_action_standalone_sources}
   src/action/standalone/StandaloneMain.cpp
@@ -1390,6 +1408,10 @@ foreach(target action_standalone action_standalone_test)
   endif()
   if(NIGHTFIRE_ACTION_DATA_GC)
     target_compile_definitions(${target} PRIVATE NIGHTFIRE_DATA_GC=1 NIGHTFIRE_DATA_PCM_BANKS=1)
+  endif()
+  if(NIGHTFIRE_ACTION_DATA_PS2)
+    # The heap (memory.cpp): 64 MB, for the PS2 data's converted textures, meshes and stand-ins beside the bundles
+    target_compile_definitions(${target} PRIVATE NIGHTFIRE_DATA_PS2=1 NIGHTFIRE_DATA_PCM_BANKS=1 HEAP_SIZE=0x4000000)
   endif()
   add_dependencies(${target} preprocess)
   target_include_directories(${target} PRIVATE ${NF_FFMPEG_DIR}/include)
@@ -1439,6 +1461,14 @@ add_executable(gcdata_check EXCLUDE_FROM_ALL src/action/devtools/GcDataCheck.cpp
 target_compile_definitions(gcdata_check PRIVATE UNICODE _UNICODE NIGHTFIRE_STANDALONE NIGHTFIRE_X87=0)
 if(NOT WIN32)
   target_compile_options(gcdata_check PRIVATE ${NF_XBOX_ABI_OPTIONS}
+                         -include ${CMAKE_SOURCE_DIR}/src/common/linux/msvcNames.h)
+endif()
+# The PS2 data's conversions run offline over an extracted PS2 disc (docs/ps2-data.md)
+add_executable(ps2data_check EXCLUDE_FROM_ALL src/action/devtools/Ps2DataCheck.cpp ${nf_action_ps2_data_sources}
+                                              src/common/sound/xadpcm.cpp src/action/sound/PcmBanks.cpp)
+target_compile_definitions(ps2data_check PRIVATE UNICODE _UNICODE NIGHTFIRE_STANDALONE NIGHTFIRE_X87=0)
+if(NOT WIN32)
+  target_compile_options(ps2data_check PRIVATE ${NF_XBOX_ABI_OPTIONS}
                          -include ${CMAKE_SOURCE_DIR}/src/common/linux/msvcNames.h)
 endif()
 endif()   # Windows, 64-bit Linux and macOS: the standalone action engine

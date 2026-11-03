@@ -103,6 +103,8 @@ HUD (src/action/ui/HUD.cpp):
   (textures/09c4f43a25829f60.dds, tools/texture_replacement.py) with crosshair 6's box cleared removes the dot
   without a change to the core. The GameCube data build's converted sheet hashes the same (docs/gc-data.md,
   Textures), so the one replacement serves both, given the `textures` folder in the run folder.
+  The PS2 data's build converts the sheet, so its replacement has another name: textures/a5348873cd7b9888.dds,
+  the same box cleared in the PS2's sheet (docs/ps2-data.md, `ps2data_check texhash`).
 
 ## Driving engine
 

@@ -2289,7 +2289,7 @@ int AnimObjectNew(obj_tag *obj, HASHCODE skinHash) {
         return 0;
 #if NIGHTFIRE_DATA_GC   // the GameCube's levels swap other skins, which its bundles hold (docs/gc-data.md)
     skinHash = GcFixupSkinHashcode(skinHash);
-#else
+#elif !NIGHTFIRE_DATA_PS2   // the levels' own skins are the Xbox's; the PS2 has none, nor this (docs/ps2-data.md)
     skinHash = FixupSkinHashcode(skinHash);
 #endif
     sAnimSkin_tag *skin = (sAnimSkin_tag *)hashtable_getitem(skinHash);
