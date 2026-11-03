@@ -11,6 +11,8 @@
 #include "../../common/xbeClass.h"   // LAYOUT_32
 #if NIGHTFIRE_DRIVING_DATA_GC
 #include "../gc/GcData.h"
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+#include "../ps2/Ps2Data.h"
 #endif
 
 #include "Win32Types.h"
@@ -621,6 +623,9 @@ static int FILEDEV_resolveopen(const char *path, int mode, int searchBig) {   //
 #if NIGHTFIRE_DRIVING_DATA_GC
     char gcPath[256];
     path = Gc_FileName(path, gcPath, sizeof(gcPath));
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+    char ps2Path[256];
+    path = Ps2_FileName(path, ps2Path, sizeof(ps2Path));
 #endif
     char name[256];
     ResolveCtx c = { name, path, 0, 0 };
@@ -1393,6 +1398,8 @@ static void *LoadInternal(int priority, FileReq *r, bool keepSize) {
 #if NIGHTFIRE_DRIVING_DATA_GC
         if (unpacksizez(static_cast<const uint8_t *>(buffer)) == 0)   // a packed one once FILE_loadpackz unpacks it
             buffer = Gc_ConvertFile(buffer, &size, r->path, r->allocFlags, pFILE_malloc, pFILE_mfree);
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+        buffer = Ps2_ConvertFile(buffer, &size, r->path, r->allocFlags, pFILE_malloc, pFILE_mfree);
 #endif
         if (keepSize)
             r->size = size;
@@ -1523,6 +1530,9 @@ void* FILE_loadpackz(char *path, int flags) {
         data = static_cast<uint8_t *>(Gc_ConvertFile(data, NULL, path, flags, pFILE_malloc, pFILE_mfree));
 #endif
     }
+#if NIGHTFIRE_DRIVING_DATA_PS2
+    data = static_cast<uint8_t *>(Ps2_ConvertFile(data, NULL, path, flags, pFILE_malloc, pFILE_mfree));
+#endif
     return data;
 }
 

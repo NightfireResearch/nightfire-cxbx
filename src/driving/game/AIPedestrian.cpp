@@ -173,6 +173,8 @@ void AICharacterPedestrian::Init(int) {
     bool found = false;
 #if NIGHTFIRE_DRIVING_DATA_GC
     int types = fgWorld->attributes.LookupInt("NUM_PED_TYPES_GC", &found);   // the GameCube's key
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+    int types = fgWorld->attributes.LookupInt("NUM_PED_TYPES_PS2", &found);   // the PS2 release's key
 #else
     int types = fgWorld->attributes.LookupInt("NUM_PED_TYPES_XBOX", &found);
 #endif

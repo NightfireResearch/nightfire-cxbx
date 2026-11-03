@@ -30,6 +30,8 @@
 #include "../render/TimeData.h"          // SimStep
 #if NIGHTFIRE_DRIVING_DATA_GC
 #include "../gc/GcData.h"
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+#include "../ps2/Ps2Data.h"
 #endif
 #include "../eagl/EaglGlobals.h"          // EaglMalloc, EaglFree
 #include "../camera/CameraSpline.h"       // NoSymbolCallback
@@ -438,6 +440,8 @@ void RCARPFile::Resolve(const char *directory, UCarpNamespace *carp) {
         loader->Resolve();
 #if NIGHTFIRE_DRIVING_DATA_GC
         Gc_ConvertModels(loader);
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+        Ps2_ConvertModels(loader);
 #endif
         loader->Release();
     }
@@ -485,6 +489,8 @@ void RCARPFile::LoadEAGLMaterials() {
         BuildFileName(path, 0, "data\\render\\", *file, "");
 #if NIGHTFIRE_DRIVING_DATA_GC
         MaterialData = Gc_LoadXboxRenderMethods(path);
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+        MaterialData = Ps2_LoadXboxRenderMethods(path);
 #else
         MaterialData = UFileLoader::FileLoadz(path, 0);
 #endif

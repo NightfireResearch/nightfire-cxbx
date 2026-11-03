@@ -403,6 +403,8 @@ void AIVehicleController::CreateSimTrafficCars(bool preload) {
     bool maxFound = false;
 #if NIGHTFIRE_DRIVING_DATA_GC
     int typeCount = fgWorld->attributes.LookupInt("NUM_TRAFFIC_TYPES_GC", &typesFound);   // the GameCube's key
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+    int typeCount = fgWorld->attributes.LookupInt("NUM_TRAFFIC_TYPES_PS2", &typesFound);   // the PS2 release's key
 #else
     int typeCount = fgWorld->attributes.LookupInt("NUM_TRAFFIC_TYPES_XBOX", &typesFound);
 #endif

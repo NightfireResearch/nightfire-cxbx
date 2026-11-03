@@ -15,6 +15,8 @@
 #include "../logging.h"
 #if NIGHTFIRE_DRIVING_DATA_GC
 #include "../gc/GcData.h"
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+#include "../ps2/Ps2Data.h"
 #endif
 
 #include <stdio.h>
@@ -59,6 +61,8 @@ static void LoadObject(ActModel *model, ActCharacterInfo *info, int i, const cha
         : NULL;
 #if NIGHTFIRE_DRIVING_DATA_GC
     Gc_ConvertModels(model->loaders[i]);
+#elif NIGHTFIRE_DRIVING_DATA_PS2
+    Ps2_ConvertModels(model->loaders[i]);
 #endif
     model->FindTars(i, model->loaders[i]);
     void *symbol;
