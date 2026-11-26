@@ -643,17 +643,25 @@ uint32_t STREAM_queuemem(SND::StrmReader *stream, const uint32_t *memory, int si
 
 // The reader's next chunk (its size word cleared of the reader byte), and the reader moved on to its following
 // chunk - outside the mutex, as the original does.
+// The original also tests the reader's bytes and reads its next chunk outside the mutex. Delivering to an empty
+// reader, the FILESYS worker stores the bytes and then the chunk, so on a PC with more than one processor a reader
+// can see the new bytes with the chunk it last took, already released. Both are read under the mutex here
+// (docs/driving/sound.md, 7.5).
 // FUNC_AT(0x0014b520)
 uint32_t* STREAM_get(SND::StrmReader *stream) {
     if (stream == NULL)
         return NULL;
     StrmInternal *s = stream->internal;
-    if (s->magic != kMagic || stream->bytes == 0)
+    if (s->magic != kMagic)
         return NULL;
+    MUTEX_lock(&s->mutex);
+    if (stream->bytes == 0) {
+        MUTEX_unlock(&s->mutex);
+        return NULL;
+    }
     StrmChunk *chunk = stream->next;
     uint32_t size = chunk->size & 0xffffff;
     chunk->size = size;
-    MUTEX_lock(&s->mutex);
     int left = stream->bytes - int(size);
     stream->bytes = left;
     MUTEX_unlock(&s->mutex);
