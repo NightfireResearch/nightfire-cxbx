@@ -9,6 +9,8 @@
 #include "../platform/FileSys.h"      // QueueKeyIdentity
 #include "CoreFoundation.h"           // GetNullValue
 
+#include <iterator>
+
 // ---------------------------------------------------------------------------------------------------------------
 // UMemory, the game's memory manager (0x00114400-0x00114a50), ported from the listing. Everything the game
 // allocates comes through here, so the sizes, names, class numbers and the order of the calls into the allocator
@@ -69,7 +71,7 @@ uint32_t PageSize;                                       // 0x1000, set by Init 
 int32_t ObjectHeapClass;                                 // the class operator new and big FastAllocs use
 // XBE_GLOBAL(0x00242fd0, 0x40)
 alignas(16) void *ClassMemory[16];   // each class's contiguous memory, by class number (MEMCLASS_findfree's,
-                                     // up to 63: past 15 the original writes the globals after its 16)
+                                     // up to 63: past 15 the original writes the globals after its 16, ours fails)
 // XBE_GLOBAL(0x001d4830, 0x1)
 static bool OwnsRam = true;                              // class 0's memory is Init's own (and is freed with it)
 
@@ -105,6 +107,8 @@ int UMemory::NewClass(unsigned int bytes, const char *name, bool locked, unsigne
     int number = MEMCLASS_findfree();
     if (PageSize == 0)
         PageSize = 0x1000;
+    if (number >= std::ssize(ClassMemory))   // ours: the original stores past the table
+        return -1;
     void *memory = Xbox_XPhysicalAlloc(bytes, kAnyAddress, kClassAlignment, kPageReadWrite);
     ClassMemory[number] = memory;
     if (memory == NULL)
@@ -132,9 +136,9 @@ void UMemory::AddFastBlocks(unsigned int count) {
     }
 }
 
-// Every carved block goes back on the uncarved list, and every block on it back to the allocator. The two list
-// heads are left pointing at freed memory, as the original leaves them (only DeleteClass calls this, and
-// Shutdown then clears the pools).
+// Every carved block goes back on the uncarved list, and every block on it back to the allocator. The original
+// leaves the two list heads pointing at freed memory; ours clears them (only DeleteClass calls this, and Shutdown
+// then clears the pools).
 // FUNC_AT(0x00114540)
 void UMemory::ReleaseFastBlocks() {
     FastPool *pool = Pools;
@@ -151,6 +155,8 @@ void UMemory::ReleaseFastBlocks() {
     }
     for (int i = 0; i < 64; i++)
         pool->buckets[i] = NULL;
+    pool->usedBlocks = NULL;
+    pool->freeBlocks = NULL;
 }
 
 // FUNC_AT(0x001145b0)
@@ -295,6 +301,8 @@ void UMemory::DeleteClass(int number) {
     if (number == ObjectHeapClass)
         ReleaseFastBlocks();
     MEMCLASS_restore(number);
+    if (number >= std::ssize(ClassMemory))   // ours: past the table, as NewClass
+        return;
     if (number != 0 || OwnsRam)
         Xbox_MmFreeContiguousMemory(ClassMemory[number]);
     ClassMemory[number] = NULL;

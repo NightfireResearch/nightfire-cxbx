@@ -353,7 +353,7 @@ const char* RStateManager::ParseFirstStateTag(const char *text, EAGL::GeoPrimSta
 // The tags whose handlers answer true are applied again, in order, after all the others (none does).
 // FUNC_AT(0x00092d20)
 EAGL::GeoPrimState* RStateManager::GetGeoPrimState(const char *text) {
-    const int kMaxDeferred = 16;          // the room the original's frame has; it does not check
+    const int kMaxDeferred = 16;          // the room the original's frame has; it does not check, ours does
     EAGL::GeoPrimState state;
     state.Construct();
     MEM_fill(&state, 0, sizeof(state));
@@ -370,9 +370,10 @@ EAGL::GeoPrimState* RStateManager::GetGeoPrimState(const char *text) {
     int deferredCount = 0;
     bool handled = false;                 // the original leaves it uninitialised
     for (const char *at = text; at != NULL;) {
-        deferred[deferredCount] = at;
+        if (deferredCount < kMaxDeferred)
+            deferred[deferredCount] = at;
         at = ParseFirstStateTag(at, &state, 1, &handled);
-        if (handled)
+        if (handled && deferredCount < kMaxDeferred)
             deferredCount++;
     }
     for (int i = 0; i < deferredCount; i++)
@@ -383,6 +384,10 @@ EAGL::GeoPrimState* RStateManager::GetGeoPrimState(const char *text) {
     key.name[0] = 0;
     StateRefNode *node = lookup->LowerBound(&key);
     if (node == lookup->head || memcmp(&state, node->value.state, sizeof(state)) < 0) {
+        if (count >= kMaxStates) {   // ours: the original takes a slot past the table
+            state.Destruct();
+            return NULL;
+        }
         EAGL::GeoPrimState *slot = &states[count++];
         MEM_copy(slot, &state, sizeof(state));
         // The new entry: the state's slot and the first 15 characters of its string

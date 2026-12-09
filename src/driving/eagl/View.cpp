@@ -672,7 +672,7 @@ void EAGL::RenderContextPrivate::SetCurrentViewPort(ViewPort *viewPort) {
     owner->currentViewPort = viewPort;
 }
 
-// Unlinks, destroys and frees the viewport. One not in the list walks off the end and faults, as the original.
+// Unlinks, destroys and frees the viewport. One not in the list the original walks off the end for; ours leaves it.
 // FUNC_AT(0x000ee0a0)
 void EAGL::RenderContext::DeleteViewPort(ViewPort *viewPort) {
     ViewPort *victim = viewPorts;
@@ -682,6 +682,8 @@ void EAGL::RenderContext::DeleteViewPort(ViewPort *viewPort) {
         ViewPort *p = victim;
         while (p != NULL && p->next != viewPort)
             p = p->next;
+        if (p == NULL)   // ours: the original goes on through the list's end
+            return;
         victim = p->next;
         p->next = victim->next;
     }
@@ -746,7 +748,8 @@ void EAGL::TextureRenderContextPrivate::SetCurrentViewPort(ViewPort *viewPort) {
     owner->currentViewPort = viewPort;
 }
 
-// As RenderContext's, but the current viewport is not cleared when it is the one deleted.
+// As RenderContext's, but the current viewport is not cleared when it is the one deleted (and ours leaves one not in
+// the list).
 // FUNC_AT(0x000f3540)
 void EAGL::TextureRenderContext::DeleteViewPort(ViewPort *viewPort) {
     ViewPort *victim = viewPorts;
@@ -756,6 +759,8 @@ void EAGL::TextureRenderContext::DeleteViewPort(ViewPort *viewPort) {
         ViewPort *p = victim;
         while (p != NULL && p->next != viewPort)
             p = p->next;
+        if (p == NULL)   // ours: the original goes on through the list's end
+            return;
         victim = p->next;
         p->next = victim->next;
     }

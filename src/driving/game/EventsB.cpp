@@ -653,7 +653,9 @@ void EFireEventList_MakeEvent_Callback(const EFireEventList::Record *record) {
 void EFireEventList::Process() {
     for (uint32_t i = 0; i < uint32_t(events->count); i++) {
         TriggerEvent *event = &events->Events()[i];
-        RegisterEvent::LookupEvent(event->type)(event->Data());
+        TaskCallback callback = RegisterEvent::LookupEvent(event->type);
+        if (callback != NULL)   // ours: the original calls a null entry
+            callback(event->Data());
     }
 }
 
@@ -774,6 +776,8 @@ void EInflictDamage::Process() {
     if (flag || index >= kMaxRigidBodies)
         return;
     PhysicsObject *object = fgSimulation.rigidBodyOwners[index];
+    if (object == NULL)   // ours: the original calls through an empty slot
+        return;
     object->ApplyDamageVirtual(trigger, object->GetPosition(), amount, 0.0f, kDamageInflicted, &DamageSourceSig);
 }
 
@@ -1205,6 +1209,8 @@ void EKickAIElement_MakeEvent_Callback(const EKickAIElement::Record *record) {
 void EKickAIElement::Process() {
     CARP::AIElement *ai = fgAIElementController->RedirectCarpElement(element);
     AIElementTracking *tracking = fgAIElementController->GetCarpElementTracking(element);
+    if (ai == NULL || tracking == NULL)   // ours: the original reads through them unchecked
+        return;
     PhysicsObject *target;
     switch (ai->type) {
     case CARP::kAIElementCharacter:

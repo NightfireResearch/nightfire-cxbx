@@ -90,7 +90,8 @@ enum {
 // ---- the character classes
 
 // The runtime's _pctype points one entry into its C-locale table (the entry before is EOF's), and every class test
-// indexes it with whatever int it is given, so out-of-range values read what the original reads. __mb_cur_max is 1
+// indexes it with whatever int it is given: signed chars read what the original reads, and outside -128..255 (the
+// block) ours answers 0 where the original reads on. __mb_cur_max is 1
 // and nothing in the game changes the locale, so the multibyte branch each test also has is never taken.
 extern const unsigned short *CtypeTable;                   // _pctype (CRuntime.cpp)
 
@@ -143,7 +144,7 @@ constexpr unsigned short CLocaleClass(int c) {
 }
 
 inline int Ctype(int c) {
-    return CtypeTable[c];
+    return c >= -128 && c <= 255 ? CtypeTable[c] : 0;   // ours: the original reads outside the block
 }
 
 int isspace(int c);                                                          // 0x001339c6
