@@ -478,7 +478,7 @@ void GameStd::IosBase::Init() {
     Clear(kGoodBit, false);
 }
 
-// The original writes a ninth standard stream to the slots past the tables; ours leaves it not a standard stream.
+// A ninth standard stream is written to the slots past the tables.
 // FUNC_AT(0x001310fa)
 void GameStd::IosBase::AddStandard() {
     Lockit lock;
@@ -488,12 +488,8 @@ void GameStd::IosBase::AddStandard() {
         if (open == NULL || open == this)
             break;
     }
-    if (standardStream < kStandardStreams) {
-        StandardStreams.streams[standardStream] = this;
-        ++StandardStreams.opens[standardStream];
-    } else {
-        standardStream = 0;
-    }
+    StandardStreams.streams[standardStream] = this;
+    ++StandardStreams.opens[standardStream];
     lock.Destruct();
 }
 

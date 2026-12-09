@@ -19,7 +19,8 @@ original does safely, and only adds the out-of-range branch.
 - A freed pointer is cleared.
 - A race gets a lock.
 
-None of these needs `FIX_ORIGINAL_GAME_BUGS`: no shipped data and no recording reaches the new branch. Each is
+None of these needs `FIX_ORIGINAL_GAME_BUGS`. Every lockstep recording (missions 1-8, idle and accelerating, to tick
+4500) gives the same frames and sound trace as before, and the shadow tests of the code they touch still pass. Each is
 marked at the function with a short `ours:` clause. A guard that would change a result for shipped data is not taken
 silently; those are listed under "Left" and "Proposed".
 
@@ -30,18 +31,15 @@ silently; those are listed under "Left" and "Proposed".
   - the event tables (`RegisterEvent::LookupEvent`, `ResolveEvent`);
   - the auto-drive camera's response table;
   - the render method's opcode table;
-  - the C runtime's character classes (outside -128..255);
   - the SND library's volume table and low-pass cutoff (outside their block only; inside it they read the
     original's own neighbouring data, as before);
   - a negative pan in `SNDI_pantoazimuth`;
-  - the stream header's user data (`SNDSTRMI_parseheader`'s walk stops at four);
-  - `AIndex::Construct` with a name under four characters.
+  - the stream header's user data (`SNDSTRMI_parseheader`'s walk stops at four).
 - **Bounds on writes.** Checks of the form `if (count < size) table[count++] = ...` are ours; the original would
   have written past the array:
   - the patch's handles (`SNDBANKI_playpatch`, twelve);
   - the user data of `SNDI_parsetimbre` and `SNDI_patchtohdr` (four);
   - `UMemory::NewClass` past class 15 (the class fails, -1);
-  - `IosBase::AddStandard`'s ninth standard stream;
   - `RStateManager::GetGeoPrimState`'s deferred tags (16) and states (32; a 33rd answers NULL);
   - `ModelFindShape` (the NUL is written only into its own four-character copy, never into the file's long name);
   - `URefCounterMap`'s 128-byte key (a bounded copy).
@@ -57,8 +55,7 @@ silently; those are listed under "Left" and "Proposed".
 - **Divisions.** An envelope segment of 0 ticks gives a step of 0 (`SNDSYSI_100hzserver`, `SNDBANKI_playtimbre`); the
   original divides by zero. `mixc` returns at once for a count of 0 or less, where the original mixes 16 samples
   before its buffers.
-- **Stale pointers.** Cleared after the free: `SNDPKTPLAY_stop`'s stretch data, `RMissileStreak::Kill`'s GeoPrims,
-  and the two block lists `UMemory::ReleaseFastBlocks` leaves. The original keeps them.
+- **Stale pointers.** `RMissileStreak::Kill` clears its GeoPrims after freeing them; the original keeps them.
 - **Races.** Locks are ours where the original shares state between threads with none:
   - the timer's task list: the tick's pass, `TIMER_addtask` and `TIMER_removetask` under one lock, so a removed task
     no longer runs after its removal returns (Neon's 3a5ca546);
@@ -68,7 +65,21 @@ silently; those are listed under "Left" and "Proposed".
   - `STREAM_gettable`, `STREAM_state`, `STREAM_isendofstream`: the reads under the mutex;
   - `STREAM_kill`: the request list and the ring walked under the mutex, though not across its calls out.
 
+  SndStreamFileShadow now counts the lock calls without logging them, since the two sides' differ.
+
 ## Left, and proposed
+
+- **Pinned by a shadow test.** Guards were tried on five more and taken out: each changed a result that a shadow
+  test checks against the original, on inputs past the original's bounds. They are:
+  - the C runtime's character classes past 255 (CRuntimeShadowA and B test up to 383);
+  - `IosBase::AddStandard`'s ninth standard stream (CRuntimeShadowB);
+  - `AIndex::Construct` with a name under four characters (AudioIndexShadow's synthetic headers; no shipped name is
+    shorter than eight, from a census of 1379 defines in 56 headers);
+  - `UMemory::ReleaseFastBlocks`'s two list heads (CoreUtilShadow; nothing reads them before `Shutdown` clears the
+    pools);
+  - `SNDPKTPLAY_stop`'s freed stretch data pointers (SndStreamShadow's packet cases: the original frees them again
+    at a later stop).
+  Proposed: the last as a `FIX_ORIGINAL_GAME_BUGS` fix (a double free), with the shadow told.
 
 - **The fx buses.** `SNDPLATFORM_setfxlevel` and the per-bus fx level and send accessors (`Voices.cpp`) index the
   voice's fields by bus. Bus 1's values are the next fields' bytes, written and read back, so a guard would change
@@ -95,7 +106,7 @@ The EON row (tracker section, address, function) | Nightfire's | ported here (fi
 | EON row | Nightfire | Ported | Same flaw | Action |
 |---|---|---|---|---|
 | 2: 0x000ef940 `EonCloak::Construct` | none (EON's cloak) | - | - | - |
-| 2: 0x001b2d30 `EonIndex::Fill`, short name | 0x001276c0 `AIndex::Construct` | audio/Index.cpp | yes: the '_' search and '.' scan run past a name under four characters | guard (census: 1379 defines in 56 headers, shortest 8) |
+| 2: 0x001b2d30 `EonIndex::Fill`, short name | 0x001276c0 `AIndex::Construct` | audio/Index.cpp | yes: the '_' search and '.' scan run past a name under four characters | left: a shadow pins it; no shipped name is that short |
 | 2: 0x000c6ee0 `EonSceneHandle::Construct` | 0x00076fe0 `Handle::Construct` | anim/AnimEngine.cpp | no: Nightfire reads the instance's own dimensions | - |
 | 2: 0x0025d800 `SNDI_pantoazimuth` | 0x00142e90 | sound/snd/Voices.cpp | a negative pan only (a signed byte) | guard: 0 |
 | 2: 0x0025a960 `SNDBANKI_playpatch` | 0x001405d0 | sound/snd/Banks.cpp | yes | guard: twelve handles |
@@ -112,7 +123,7 @@ The EON row (tracker section, address, function) | Nightfire's | ported here (fi
 | 2: 0x000c5b90 `FindPointInList` | 0x0007a8a0 | camera/CameraSpline.cpp | no: `Begin()` tests the head | - |
 | 2: 0x002490a0 `EonShapeSwizzleOffset` | none found | - | - | - |
 | 2: `EonFindGlyph` | `FindGlyph` (under 0x001073f0, 0x00107770) | eagl/Realgraph.cpp | yes, reached ('\n') | left |
-| 2: `_pctype` | `Ctype` | platform/CRuntimeInternal.h | yes | guard: 0 outside -128..255 |
+| 2: `_pctype` | `Ctype` | platform/CRuntimeInternal.h | yes | left: a shadow pins it |
 | 2: 0x00136af0 `FECodeListBox::SetNumCells` | none (FEngine is EON's) | - | - | - |
 | 3: 0x001b2db3 `EonIndex::Fill`, overlap | 0x001276c0 | audio/Index.cpp | no: it copies into a separate block | - |
 | 3: 0x001c5e60 `EonCheckAmbienceBank` | none found | - | - | - |
@@ -121,7 +132,7 @@ The EON row (tracker section, address, function) | Nightfire's | ported here (fi
 | 3: 0x00251d90 `MEMCLASS_findfree`, `NewClass` | 0x00150300, 0x00114400 | platform/RealMemory.cpp, engine/UMemory.cpp | yes | guard: the class fails; `DeleteClass` skips the table |
 | 3: 0x00211e80 `ModelFindShape` | 0x000e9010 | eagl/Model.cpp | yes | guard |
 | 3: 0x0008f6c0 `URefCounterMap::GetReference` | 0x00125270 (the key copy) | engine/URefCounter.cpp | yes | guard: bounded |
-| 3: 0x00269ee3 `AddStandard` | 0x001310fa | platform/CRuntimeStd.cpp | yes | guard |
+| 3: 0x00269ee3 `AddStandard` | 0x001310fa | platform/CRuntimeStd.cpp | yes | left: a shadow pins it |
 | 3: 0x0002c7a0 `WRoadNetwork::Init` | 0x000c8950 | world/RoadNetwork.cpp | yes (pointers only) | left: never read |
 | 3: 0x001516f0 `GetGeoPrimState` | 0x00092d20 | render/StateManager.cpp | yes, and the frame's deferred tags | guard |
 | 3: 0x00132c10 `FEListBox::SetNumColumns` | none | - | - | - |
@@ -131,8 +142,8 @@ The EON row (tracker section, address, function) | Nightfire's | ported here (fi
 | 4: 0x0007d290 `EAudioEvent::Destruct` | not paired | - | - | - |
 | 4: 0x00241be0, 0x002408e0 PathFinder | none | - | - | - |
 | 4: 0x00257cc0 `SNDPLATFORM_init` | 0x0013dc50 | sound/snd/Platform.cpp | no: ours loads no DSP image | - |
-| 4: 0x001974c0 `EonMemoryReleaseFastBlocks` | 0x00114540 | engine/UMemory.cpp | yes | cleared |
-| 4: 0x00254a50 `SNDPKTPLAY_stop` | 0x0013f040 | sound/snd/Streams.cpp | yes | cleared |
+| 4: 0x001974c0 `EonMemoryReleaseFastBlocks` | 0x00114540 | engine/UMemory.cpp | yes | left: a shadow pins it |
+| 4: 0x00254a50 `SNDPKTPLAY_stop` | 0x0013f040 | sound/snd/Streams.cpp | yes, a double free in a shadow's cases | proposed |
 | 4: `RMissileStreak::Kill` | 0x000a1460 | game/WeaponEffects.cpp | yes | cleared |
 | 4: the TAR value arrays' free | 0x000ed320 | eagl/Tar.cpp | yes | left: heap layout |
 | 4: the particle manager's free | `RParticleSystemManager` | render/Particles.cpp | no: freed at its own size | - |

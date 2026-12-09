@@ -206,22 +206,18 @@ AIndex* AIndex::Construct(const char *directory, const char *file) {
     for (const char *line = copy; line != NULL; line = strchr(line + 1, '#')) {
         if (Crt::sscanf(line, kDefineFormat, name, &id) != 2)
             continue;
-        // The search starts at the fifth character, past a name's four-character prefix. In a shorter name the
-        // original reads on into what earlier names left in the buffer, and its '.' scan below past the name's end;
-        // ours does neither (no shipped name is shorter than eight).
-        bool prefixed = strlen(name) >= 4;
-        const char *underscore = prefixed ? strchr(name + 4, '_') : NULL;
+        // The search starts at the fifth character, past a name's four-character prefix; in a shorter name it
+        // reads on into what earlier names left in the buffer.
+        const char *underscore = strchr(name + 4, '_');
         if (underscore != NULL) {
             strcpy(out, "SFX_");
             strcat(out, underscore + 1);
         } else {
             strcpy(out, name);
         }
-        if (prefixed) {
-            for (char *c = out + 4; *c != '\0'; c++) {
-                if (*c == '.')
-                    *c = '\0';
-            }
+        for (char *c = out + 4; *c != '\0'; c++) {
+            if (*c == '.')
+                *c = '\0';
         }
         AIndexIdPair byNumber = { id, out };
         AIndexIdInsert ignoredId;

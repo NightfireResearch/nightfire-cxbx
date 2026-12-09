@@ -35,7 +35,8 @@
 // value.
 //
 // Quirks kept: SNDSTRMI_create hands STREAM_buffersize / 3 to SNDSTRM_setgreedylevel with the STREAM pointer where
-// a stream index belongs, so the level is never set (the call answers -8); SNDSTRMI_parsedata writes the request id over the chunk's tag and the
+// a stream index belongs, so the level is never set (the call answers -8); SNDPKTPLAY_stop frees the per-channel
+// stretch data without clearing the pointers; SNDSTRMI_parsedata writes the request id over the chunk's tag and the
 // chunk's address just before its first channel's data (SNDSTRMI_releasecallback reads it back); the callback queue
 // has no bound. What the originals leave uninitialised and nobody reads: SNDSTRMI_parseheader's user-data message
 // +0xc (no client ever registers), SNDSTRMI_parsedata's packet +0 and +8, SNDPKTPLAY_start's patch header outside
@@ -1028,12 +1029,9 @@ int SNDPKTPLAY_stop(int player) {
     SNDstop(p->voice);
     SNDPKTPLAYI_flushcallbackdata();
     p->voice = -1;
-    for (int i = 0; i < p->format.channels; i++) {
-        if (p->stretchData[i] != NULL) {
+    for (int i = 0; i < p->format.channels; i++)
+        if (p->stretchData[i] != NULL)
             SNDMEMI_free(p->stretchData[i]);
-            p->stretchData[i] = NULL;   // ours: the original keeps the freed pointer
-        }
-    }
     return 0;
 }
 

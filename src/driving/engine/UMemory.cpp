@@ -136,9 +136,9 @@ void UMemory::AddFastBlocks(unsigned int count) {
     }
 }
 
-// Every carved block goes back on the uncarved list, and every block on it back to the allocator. The original
-// leaves the two list heads pointing at freed memory; ours clears them (only DeleteClass calls this, and Shutdown
-// then clears the pools).
+// Every carved block goes back on the uncarved list, and every block on it back to the allocator. The two list
+// heads are left pointing at freed memory, as the original leaves them (only DeleteClass calls this, and
+// Shutdown then clears the pools).
 // FUNC_AT(0x00114540)
 void UMemory::ReleaseFastBlocks() {
     FastPool *pool = Pools;
@@ -155,8 +155,6 @@ void UMemory::ReleaseFastBlocks() {
     }
     for (int i = 0; i < 64; i++)
         pool->buckets[i] = NULL;
-    pool->usedBlocks = NULL;
-    pool->freeBlocks = NULL;
 }
 
 // FUNC_AT(0x001145b0)
