@@ -1030,8 +1030,10 @@ int SNDPKTPLAY_stop(int player) {
     SNDPKTPLAYI_flushcallbackdata();
     p->voice = -1;
     for (int i = 0; i < p->format.channels; i++)
-        if (p->stretchData[i] != NULL)
+        if (p->stretchData[i] != NULL) {
             SNDMEMI_free(p->stretchData[i]);
+            p->stretchData[i] = NULL;   // ours: the original keeps it and frees it again at the next stop
+        }
     return 0;
 }
 

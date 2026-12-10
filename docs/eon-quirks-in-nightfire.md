@@ -69,7 +69,7 @@ silently; those are listed under "Left" and "Proposed".
 
 ## Left, and proposed
 
-- **Pinned by a shadow test.** Guards were tried on five more and taken out: each changed a result that a shadow
+- **Pinned by a shadow test.** Guards were tried on four more and taken out: each changed a result that a shadow
   test checks against the original, on inputs past the original's bounds. They are:
   - the C runtime's character classes past 255 (CRuntimeShadowA and B test up to 383);
   - `IosBase::AddStandard`'s ninth standard stream (CRuntimeShadowB);
@@ -77,9 +77,9 @@ silently; those are listed under "Left" and "Proposed".
     shorter than eight, from a census of 1379 defines in 56 headers);
   - `UMemory::ReleaseFastBlocks`'s two list heads (CoreUtilShadow; nothing reads them before `Shutdown` clears the
     pools);
-  - `SNDPKTPLAY_stop`'s freed stretch data pointers (SndStreamShadow's packet cases: the original frees them again
-    at a later stop).
-  Proposed: the last as a `FIX_ORIGINAL_GAME_BUGS` fix (a double free), with the shadow told.
+  `SNDPKTPLAY_stop`'s freed stretch data pointers were a fifth (SndStreamShadow's packet cases: the original frees
+  them again at a later stop). That one is now cleared, as a departure in docs/core-deviations.md, and the shadow
+  clears the original's after each stop.
 
 - **The fx buses.** `SNDPLATFORM_setfxlevel` and the per-bus fx level and send accessors (`Voices.cpp`) index the
   voice's fields by bus. Bus 1's values are the next fields' bytes, written and read back, so a guard would change
@@ -143,7 +143,7 @@ The EON row (tracker section, address, function) | Nightfire's | ported here (fi
 | 4: 0x00241be0, 0x002408e0 PathFinder | none | - | - | - |
 | 4: 0x00257cc0 `SNDPLATFORM_init` | 0x0013dc50 | sound/snd/Platform.cpp | no: ours loads no DSP image | - |
 | 4: 0x001974c0 `EonMemoryReleaseFastBlocks` | 0x00114540 | engine/UMemory.cpp | yes | left: a shadow pins it |
-| 4: 0x00254a50 `SNDPKTPLAY_stop` | 0x0013f040 | sound/snd/Streams.cpp | yes, a double free in a shadow's cases | proposed |
+| 4: 0x00254a50 `SNDPKTPLAY_stop` | 0x0013f040 | sound/snd/Streams.cpp | yes, a double free in a shadow's cases | fixed, a departure |
 | 4: `RMissileStreak::Kill` | 0x000a1460 | game/WeaponEffects.cpp | yes | cleared |
 | 4: the TAR value arrays' free | 0x000ed320 | eagl/Tar.cpp | yes | left: heap layout |
 | 4: the particle manager's free | `RParticleSystemManager` | render/Particles.cpp | no: freed at its own size | - |
