@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "../../common/renderWindow.h"
+#include "Host.h"
 
 // The window on SDL3 (NIGHTFIRE_SDL). SDL is started here, on the thread that will run the window's events - the
 // loader's main thread, or the standalone executable's - which is the thread SDL takes for its main one. The game's
@@ -18,6 +19,14 @@
 // thread-safe calls; anything that must happen on the main thread is handed to it with SDL_RunOnMainThread.
 
 static SDL_Window *Window;
+
+// Fullscreen=on in settings.ini: the window covers the display at the desktop's resolution, with no mode change, and
+// the back buffer is scaled to it when presented.
+static bool FullscreenSetting(void) {
+    char value[16];
+    HostGetProfileString("Settings", "Fullscreen", "off", value, sizeof(value), ".\\settings.ini");
+    return SDL_strcasecmp(value, "on") == 0 || SDL_strcmp(value, "1") == 0;
+}
 
 bool HostWindow_Open(int width, int height, const char *title) {
 #ifdef _WIN32
@@ -42,6 +51,7 @@ bool HostWindow_Open(int width, int height, const char *title) {
         fflush(stdout);
         return false;
     }
+    SDL_WindowFlags fullscreen = FullscreenSetting() ? SDL_WINDOW_FULLSCREEN : 0;
 #if defined(__APPLE__)
     // SDL's Metal driver makes a Metal view of the window when it claims it. A window with no graphics flags would be
     // made for OpenGL on macOS: the context is said to be external instead, so that none is loaded.
@@ -50,16 +60,17 @@ bool HostWindow_Open(int width, int height, const char *title) {
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen != 0 && !headless);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, headless);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
     Window = SDL_CreateWindowWithProperties(properties);
     SDL_DestroyProperties(properties);
 #elif defined(_WIN32) && !defined(NIGHTFIRE_GFX_SDLGPU)
     // Direct3D 9 presents into the window as it is
-    Window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
+    Window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE | fullscreen);
 #else
     // Presented through a Vulkan surface of this window: dxvk-native's D3D9, or SDL's GPU API on its Vulkan driver
-    Window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
+    Window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN | fullscreen);
 #endif
     if (Window == NULL) {
         printf("[sdl] no window: %s\n", SDL_GetError());
