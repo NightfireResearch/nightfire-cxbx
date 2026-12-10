@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include <atomic>
+#include <mutex>
 
 // ---------------------------------------------------------------------------------------------------------------
 // EA's portable system library ("REAL"), the part the driving engine's game and engine code calls for time,
@@ -36,6 +37,8 @@ static unsigned SysTimerHandle;
 // Atomic, ours: the timer thread runs the list while the game changes it, and a task's state, written before the
 // task is added, must be there when the timer thread first calls it (weakly ordered hosts, docs/driving/macos.md 3)
 static std::atomic<TimerTask> TimerTaskList[kTimerTasks];
+// Ours: held over the timer thread's pass and by TIMER_addtask and TIMER_removetask
+static std::mutex TimerTasksRunning;
 // XBE_GLOBAL(0x00242424, 4)
 int TimerFrequency;
 // XBE_GLOBAL(0x00242428, 4)
@@ -57,12 +60,14 @@ int TIMER_getfrequency() {
 }
 
 // The callback timeSetEvent runs on its own thread: both tick counts up by one, then every task in the list.
-// The original returns whatever its last task left in EDX:EAX; nothing reads it.
+// The original returns whatever its last task left in EDX:EAX; nothing reads it. It runs the list with no lock while
+// the game thread adds and removes tasks; ours runs it under TimerTasksRunning.
 // AUTOINJECT
 void __stdcall TIMER_ontick(unsigned id, unsigned message, DWORD_PTR user, DWORD_PTR reserved1, DWORD_PTR reserved2) {
     (void)id; (void)message; (void)user; (void)reserved1; (void)reserved2;
     SomeTicks = SomeTicks + 1;
     LibTicks = LibTicks + 1;
+    std::lock_guard<std::mutex> running(TimerTasksRunning);
     for (int i = 0; i < kTimerTasks; i++) {
         TimerTask task = TimerTaskList[i];   // read once: the original reads the slot again to call it
         if (task != NULL)
@@ -86,6 +91,7 @@ int TIMER_init(int freqHz) {
 // A task already in the list is not added twice; with all eight slots taken, it is not added at all.
 // AUTOINJECT
 void TIMER_addtask(TimerTask task) {
+    std::lock_guard<std::mutex> running(TimerTasksRunning);   // ours, as in TIMER_removetask
     for (int i = 0; i < kTimerTasks; i++) {
         if (TimerTaskList[i] == task)
             return;
@@ -98,8 +104,11 @@ void TIMER_addtask(TimerTask task) {
     }
 }
 
+// The original clears the slot with no lock, so the timer thread can still be running the task, or run it once more,
+// after the removal returns; ours waits for a pass in progress.
 // AUTOINJECT
 void TIMER_removetask(TimerTask task) {
+    std::lock_guard<std::mutex> running(TimerTasksRunning);
     for (int i = 0; i < kTimerTasks; i++) {
         if (TimerTaskList[i] == task) {
             TimerTaskList[i] = NULL;
@@ -347,7 +356,7 @@ void SIGNAL_destroy(RealSignal *signal) {
 
 // FILESYS raises its worker's signal with it, IFeedback its own.
 // FUNC_AT(0x0010a700)
-BOOL SIGNAL_post(RealSignal *signal) {
+BOOL SIGNAL_set(RealSignal *signal) {
     return Xbox_SetEvent(signal->event);
 }
 

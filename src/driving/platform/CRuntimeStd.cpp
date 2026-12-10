@@ -276,7 +276,8 @@ void GameStd::Lockit::Destruct() {
 // FUNC_AT(0x001313fe)
 Mutex* GameStd::Mutex::Construct() {
     section = (CriticalSection *)OperatorNew(sizeof(CriticalSection));
-    KernelRtlInitializeCriticalSection(section);
+    if (section != NULL)   // ours: the original does not check the allocation; with none, the mutex does nothing
+        KernelRtlInitializeCriticalSection(section);
     return this;
 }
 
@@ -287,12 +288,14 @@ void GameStd::Mutex::Destruct() {
 
 // FUNC_AT(0x0013142b)
 void GameStd::Mutex::Lock() {
-    KernelRtlEnterCriticalSection(section);
+    if (section != NULL)
+        KernelRtlEnterCriticalSection(section);
 }
 
 // FUNC_AT(0x00131434)
 void GameStd::Mutex::Unlock() {
-    KernelRtlLeaveCriticalSection(section);
+    if (section != NULL)
+        KernelRtlLeaveCriticalSection(section);
 }
 
 // FUNC_AT(0x00131cd0)

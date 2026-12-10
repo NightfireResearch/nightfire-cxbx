@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <bit>
+#include <iterator>
 
 #include "../../helpers.h"
 #include "../anim/AnimEngine.h"         // Handle
@@ -471,16 +472,21 @@ void RPlayerCamera::SetCameraLookBack(bool lookBack) {
         state->lookingBack = 0;
 }
 
+// The response table's entry for a step; past the table its last (ours: the original reads past the table)
+static uint8_t RotationResponse(int step) {
+    return kRotationResponse[step < std::ssize(kRotationResponse) ? step : std::ssize(kRotationResponse) - 1];
+}
+
 // The auto-drive camera's turn speed for the stick's travel (-1..1), through the response table; 0 in other
-// modes. Unrounded. (No bounds check: travel beyond 1 reads past the table, as in the original.)
+// modes. Unrounded.
 // FUNC_AT(0x00081540)
 double RPlayerCamera::SetAutoDriveRotation(float rotation) {
     if (fgCameraTables.modes[cameraMode].type != kCameraAutoDrive)
         return 0.0;
     if (rotation > 0.0f)
-        return double(kRotationResponse[Truncate(rotation * kRotationSteps)]) * kRotationUnit * kOneOver255;
+        return double(RotationResponse(Truncate(rotation * kRotationSteps))) * kRotationUnit * kOneOver255;
     if (rotation < 0.0f)
-        return double(kRotationResponse[-Truncate(rotation * kRotationSteps)]) * kRotationUnit * -kOneOver255;
+        return double(RotationResponse(-Truncate(rotation * kRotationSteps))) * kRotationUnit * -kOneOver255;
     return 0.0;
 }
 

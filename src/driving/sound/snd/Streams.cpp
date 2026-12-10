@@ -12,6 +12,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <iterator>
+
 // ---------------------------------------------------------------------------------------------------------------
 // EA's sound library, module D (docs/driving/sound.md 2.5, 3.5, 4.4): streams on the SND side.
 //
@@ -519,10 +521,10 @@ int SNDSTRMI_parseheader(int stream, uint32_t *chunk) {
     r->total = layout.frames;
     r->started = 0;
 
-    // the header's user data (tag 0x14) to the user-data clients - none register. No bound on the entries, as in
-    // the original: the first NULL one ends the walk.
+    // the header's user data (tag 0x14) to the user-data clients - none register. The first NULL one ends the walk
+    // (ours: so does the fourth; the original reads on into the sizes).
     SND::Attributes &next = ss->nextAttributes;
-    for (int k = 0; next.userData[k] != NULL; k++) {
+    for (int k = 0; k < std::ssize(next.userData) && next.userData[k] != NULL; k++) {
         SND::UserDataInfo message;
         message.operation = 3;
         message.data = next.userData[k];
@@ -1028,8 +1030,10 @@ int SNDPKTPLAY_stop(int player) {
     SNDPKTPLAYI_flushcallbackdata();
     p->voice = -1;
     for (int i = 0; i < p->format.channels; i++)
-        if (p->stretchData[i] != NULL)
+        if (p->stretchData[i] != NULL) {
             SNDMEMI_free(p->stretchData[i]);
+            p->stretchData[i] = NULL;   // ours: the original keeps it and frees it again at the next stop
+        }
     return 0;
 }
 

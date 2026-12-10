@@ -24,8 +24,9 @@
 // destroy), the SND thread (STREAM_release from the packet callbacks) and the FILESYS worker (the completion
 // callbacks FUN_0014aee0/af10/b660 and what they call). Only the STREAM's own mutex (+4) serialises them, and only
 // in parts - STREAM_get updates the reader outside it, FUN_0014ad20 writes a chunk's size word before taking it.
-// Every MUTEX_lock/unlock below is where the original has one, around exactly the same reads and writes; the
-// order of the stores inside and outside them follows the listing.
+// Every MUTEX_lock/unlock below is where the original has one, around exactly the same reads and writes, but for
+// ours in STREAM_get, WaitForSpace, STREAM_gettable, STREAM_state, STREAM_isendofstream and STREAM_kill; the order
+// of the stores inside and outside them follows the listing.
 //
 // The FILESYS callbacks handed over are ours (the originals were 0x0014aee0, 0x0014af10, 0x0014b660).
 //
@@ -283,6 +284,33 @@ void SndStream_NextRequest(StrmInternal *s, int priority) {
 
 // ---- the FILESYS callbacks and the read loop
 
+namespace {
+
+// Too little space: the stream waits (state 2) for STREAM_release to read on. The original stores the state outside
+// the mutex, after measuring the space, so a release of the last chunk measured can come in between, find the
+// stream still reading and not read on. Ours stores it under the mutex and takes up such a release as
+// STREAM_release would have.
+void WaitForSpace(StrmInternal *s) {
+    MUTEX_lock(&s->mutex);
+    s->state = 2;
+    MUTEX_unlock(&s->mutex);
+    if (s->readPos == s->parsePos || ChunkAt(s->readPos)->tag != kSkip)
+        return;
+    MUTEX_lock(&s->mutex);
+    int state = s->state;
+    if (state == 2)
+        s->state = 1;
+    MUTEX_unlock(&s->mutex);
+    if (state != 2)
+        return;
+    if (s->greedy != 0)
+        FUN_0014b730(s, s->priorityGreedy);
+    else
+        FUN_0014b730(s, s->priorityIdle);
+}
+
+}  // namespace
+
 // FUNC_AT(0x0014aee0)
 void FUN_0014aee0(unsigned operation, int status, StrmInternal *s) {
     (void)operation;
@@ -401,12 +429,12 @@ void FUN_0014b730(StrmInternal *s, int priority) {
             int fromMemory = s->current->fromMemory;
             if (fromMemory == 1) {
                 if (int(read - s->ringStart) < pending + 1) {
-                    s->state = 2;
+                    WaitForSpace(s);
                     return;
                 }
             } else {
                 if (int(read - s->ringStart) - 0x80 < pending + 1) {
-                    s->state = 2;
+                    WaitForSpace(s);
                     return;
                 }
             }
@@ -431,7 +459,7 @@ void FUN_0014b730(StrmInternal *s, int priority) {
         }
     }
     if (space < s->readChunk) {
-        s->state = 2;
+        WaitForSpace(s);
         return;
     }
     StrmRequest *request = s->current;
@@ -643,17 +671,25 @@ uint32_t STREAM_queuemem(SND::StrmReader *stream, const uint32_t *memory, int si
 
 // The reader's next chunk (its size word cleared of the reader byte), and the reader moved on to its following
 // chunk - outside the mutex, as the original does.
+// The original also tests the reader's bytes and reads its next chunk outside the mutex. Delivering to an empty
+// reader, the FILESYS worker stores the bytes and then the chunk, so on a PC with more than one processor a reader
+// can see the new bytes with the chunk it last took, already released. Both are read under the mutex here
+// (docs/driving/sound.md, 7.5).
 // FUNC_AT(0x0014b520)
 uint32_t* STREAM_get(SND::StrmReader *stream) {
     if (stream == NULL)
         return NULL;
     StrmInternal *s = stream->internal;
-    if (s->magic != kMagic || stream->bytes == 0)
+    if (s->magic != kMagic)
         return NULL;
+    MUTEX_lock(&s->mutex);
+    if (stream->bytes == 0) {
+        MUTEX_unlock(&s->mutex);
+        return NULL;
+    }
     StrmChunk *chunk = stream->next;
     uint32_t size = chunk->size & 0xffffff;
     chunk->size = size;
-    MUTEX_lock(&s->mutex);
     int left = stream->bytes - int(size);
     stream->bytes = left;
     MUTEX_unlock(&s->mutex);
@@ -673,9 +709,13 @@ uint32_t* STREAM_get(SND::StrmReader *stream) {
 
 // FUNC_AT(0x0014b5d0)
 int STREAM_gettable(SND::StrmReader *stream) {
-    if (Valid(stream) == NULL)
+    StrmInternal *s = Valid(stream);
+    if (s == NULL)
         return 0;
-    return stream->bytes;
+    MUTEX_lock(&s->mutex);   // ours: the original reads outside the mutex
+    int bytes = stream->bytes;
+    MUTEX_unlock(&s->mutex);
+    return bytes;
 }
 
 // FUNC_AT(0x0014b5f0)
@@ -683,7 +723,10 @@ int STREAM_state(SND::StrmReader *stream) {
     StrmInternal *s = Valid(stream);
     if (s == NULL)
         return 0;
-    return s->state;
+    MUTEX_lock(&s->mutex);   // ours: the original reads outside the mutex
+    int state = s->state;
+    MUTEX_unlock(&s->mutex);
+    return state;
 }
 
 // FUNC_AT(0x0014b610)
@@ -692,7 +735,10 @@ bool STREAM_isendofstream(SND::StrmReader *stream) {
     StrmInternal *s = Valid(stream);
     if (s == NULL)
         return false;
-    return s->state == 0 && stream->bytes == 0;
+    MUTEX_lock(&s->mutex);   // ours: the original reads outside the mutex
+    bool end = s->state == 0 && stream->bytes == 0;
+    MUTEX_unlock(&s->mutex);
+    return end;
 }
 
 // FUNC_AT(0x0014b640)
@@ -855,7 +901,8 @@ void STREAM_cancelrequest(SND::StrmReader *stream, uint32_t id) {
 }
 
 // Every request dropped: queued ones freed, the one being read cancelled, every reader emptied and every chunk
-// not yet released marked skipped; a stream waiting for space is reset to idle.
+// not yet released marked skipped; a stream waiting for space is reset to idle. The original unlinks the requests
+// and walks the ring outside the mutex; ours holds it for those, not across the calls out.
 // FUNC_AT(0x0014bcb0)
 void STREAM_kill(SND::StrmReader *stream) {
     uint32_t last = 0;
@@ -871,6 +918,7 @@ void STREAM_kill(SND::StrmReader *stream) {
         STREAM_cancelrequest(stream, request->id);
         request = s->tail;
     }
+    MUTEX_lock(&s->mutex);
     while (s->head != s->current) {
         StrmRequest *head = s->head;
         StrmRequest *next = head->next;
@@ -892,6 +940,7 @@ void STREAM_kill(SND::StrmReader *stream) {
     s->current->state = 4;
     for (int i = 0; i < s->numReaders; i++)
         s->readers[i].bytes = 0;
+    MUTEX_unlock(&s->mutex);
 
     // FUN_0014aba0 inline, for everything buffered
     int all = s->bytesBuffered;
@@ -907,6 +956,7 @@ void STREAM_kill(SND::StrmReader *stream) {
             FILESYS_priorityop(s->operation, s->priorityGreedy);
     }
 
+    MUTEX_lock(&s->mutex);
     uint8_t *p = s->readPos;
     while (p != s->parsePos) {
         StrmChunk *chunk = ChunkAt(p);
@@ -920,21 +970,21 @@ void STREAM_kill(SND::StrmReader *stream) {
             p += size;
         }
     }
-    if (s->state != 2)
-        return;
-    if (p == s->ringStart) {
-        uint8_t *base = s->ringBase;
-        s->parsePos = base;
-        s->ringStart = base;
+    if (s->state == 2) {
+        if (p == s->ringStart) {
+            uint8_t *base = s->ringBase;
+            s->parsePos = base;
+            s->ringStart = base;
+        } else {
+            uint32_t pad = 0x80 - Misalign(s->parsePos);
+            if (pad == 0x80)
+                pad = 0;
+            ChunkAt(s->parsePos - last)->size = last + pad;
+            s->parsePos += pad;
+        }
         s->state = 0;
-        return;
     }
-    uint32_t pad = 0x80 - Misalign(s->parsePos);
-    if (pad == 0x80)
-        pad = 0;
-    ChunkAt(s->parsePos - last)->size = last + pad;
-    s->parsePos += pad;
-    s->state = 0;
+    MUTEX_unlock(&s->mutex);
 }
 
 // FUNC_AT(0x0014be60)

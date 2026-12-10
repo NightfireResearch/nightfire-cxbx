@@ -9,6 +9,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <iterator>
+
 // ---------------------------------------------------------------------------------------------------------------
 // EA's sound library, module C (docs/driving/sound.md 3.4, 4.3): sample banks - the BNKl v5 headers the game loads
 // and hands over, the bank slots, playing a patch (each of its timbres in key and velocity range on its own voices,
@@ -64,7 +66,7 @@ struct ParseFrame {
     uint8_t *&SampleData(int tag) { return sampleData[tag - kTagSampleFirst]; }
 };
 
-// SNDBANKI_playpatch's: past twelve timbres the handles run into the header, as the original's do
+// SNDBANKI_playpatch's frame: the handles, then the header
 struct PlayFrame {
     int32_t handles[12];
     PatchHeader header;
@@ -262,7 +264,11 @@ int SNDBANKI_playtimbre(int bank, int patch, SND::BankHeader *bankHeader, SND::P
         v->envTicks = envelope[0].ticks;
         if (envelope[0].ticks < 0)
             v->envTicks = 0x7fffffff;
-        v->envStep = int32_t((uint32_t(envelope[0].level) << 16) - uint32_t(v->env)) / v->envTicks;
+        // ours: the test; the original divides by a first segment of 0 ticks
+        if (v->envTicks != 0)
+            v->envStep = int32_t((uint32_t(envelope[0].level) << 16) - uint32_t(v->env)) / v->envTicks;
+        else
+            v->envStep = 0;
         v->volLfo = header->volLfo;
         v->pitchLfo = header->pitchLfo;
         v->volLfoLength = header->volLfoLength;
@@ -324,7 +330,7 @@ int SNDBANKI_playpatch(SND::BankHeader *bankHeader, uint8_t *patch, int bank, in
     uint8_t *cursor = patch + 4;
     int soundKey = SNDBANKI_findfreekey();
     PlayFrame f;
-    int32_t *handles = f.handles;   // past twelve, on into the header
+    int32_t *handles = f.handles;
     int count = 0;
     int more;
     do {
@@ -342,8 +348,10 @@ int SNDBANKI_playpatch(SND::BankHeader *bankHeader, uint8_t *patch, int bank, in
                     SNDstop(handles[i]);
                 return result;
             }
-            handles[count] = result;
-            count++;
+            if (count < std::ssize(f.handles)) {   // ours: the original stores past twelve into the header
+                handles[count] = result;
+                count++;
+            }
             SNDBANKI_userdatacallback(&f.header, 1);
         }
     } while (more != 0);
@@ -445,7 +453,8 @@ int SNDI_parsetimbre(uint8_t **cursor, SND::PatchHeader *header) {
             if (tag < kTagLowEnd) {
                 f.low[tag] = f.reader.value;
                 f.lowData[tag] = f.reader.data;
-                if (tag == kTagUserData) {
+                // ours: the count's test; the original writes a fifth on past the four
+                if (tag == kTagUserData && header->userDataCount < std::ssize(header->userData)) {
                     header->userData[header->userDataCount] = f.reader.data;
                     header->userDataSize[header->userDataCount] = f.reader.length;
                     header->userDataCount++;
@@ -648,9 +657,11 @@ void SNDI_patchtohdr(int base, uint8_t *pt, SND::StreamFormat *format, SND::Attr
         case kTagSampleOffset4: layout->offsets[4] = value; break;
         case kTagSampleOffset5: layout->offsets[5] = value; break;
         case kTagUserData:
-            attributes->userData[userData] = reader.data;
-            attributes->userDataSize[userData] = reader.length;
-            userData++;
+            if (userData < std::ssize(attributes->userData)) {   // ours: the original writes a fifth on past the four
+                attributes->userData[userData] = reader.data;
+                attributes->userDataSize[userData] = reader.length;
+                userData++;
+            }
             break;
         default: break;
         }

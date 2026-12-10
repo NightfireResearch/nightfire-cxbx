@@ -153,11 +153,13 @@ SND::SFilterNode* SFILTER_addtofilterlist(SND::SFilterNode **head, SND::SFilterN
     return cur;
 }
 
-// Unlinks a node. Removing the head does not clear the new head's back link; an empty list with another node
-// faults, as the original. Answers the new head or the node before the one removed (EAX).
+// Unlinks a node. Removing the head does not clear the new head's back link, as the original. Answers the new head
+// or the node before the one removed (EAX).
 // FUNC_AT(0x001444a0)
 SND::SFilterNode* SFILTER_remove(SND::SFilterNode **head, SND::SFilterNode *node) {
     SFilterNode *p = *head;
+    if (p == NULL)   // ours: the original reads through an empty list's head
+        return NULL;
     if (node == p) {
         p = p->input;
         *head = p;

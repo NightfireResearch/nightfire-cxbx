@@ -702,7 +702,13 @@ it), and replacing `mixc` alone means patching its entry, since `MIX_create` sto
   under that lock and must not take any other lock in a different order.
 - STREAM state is touched by the main thread (`STREAM_get`), the SND thread (`STREAM_release` from the packet
   callbacks) and the FILESYS worker (the read callbacks), serialised only by the STREAM MUTEX - and only in parts:
-  `STREAM_get` updates `pData` outside the mutex. Keep the original's exact locking when porting E.
+  `STREAM_get` updates `pData` outside the mutex. Keep the original's exact locking when porting E, with one
+  exception. The original tests a reader's bytes and reads its `pData` outside the mutex. Delivering to an empty
+  reader, the FILESYS worker stores the bytes and then `pData` under it. On the Xbox's one processor the worker
+  could not be caught between the two. On a PC with more than one, a polling reader can see the new bytes with the
+  chunk it last took, already released, and walk the ring from there. Our `STREAM_get` reads both under the mutex.
+  Found in EON's driving engine (Neon c027ea15), whose track loader and movie player poll far harder than Nightfire's
+  sound streams. Widening the window there made every boot fault, and the fix stopped it.
 - The rings and bank samples are read by XAudio2's thread with no lock (5.1).
 - **Shadow tests that swap the original's bytes back (`common/xbeOriginal.h`) are process-wide and only safe on the
   only thread that calls the function.** Everything in G, H, I is called only on the SND thread (from inside

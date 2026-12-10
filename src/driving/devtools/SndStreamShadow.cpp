@@ -1052,6 +1052,10 @@ void RunPacket() {
             Log(0x302, (uint32_t)SubmitSpace(player), (uint32_t)FramesOutstanding(player));
         } else if (r < 95) {
             Log(0x303, (uint32_t)Stop(player));
+            // Our stop clears the stretch data it frees (docs/core-deviations.md); the original's is cleared here
+            PacketPlayer *stopped = PlayerAt(player);
+            for (int c = 0; c < stopped->format.channels; c++)
+                stopped->stretchData[c] = NULL;
         } else if (r < 98) {
             Log(0x304, (uint32_t)Start(player, &W->format, &W->attributes, &W->opts[0]));
         } else {
