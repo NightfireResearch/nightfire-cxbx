@@ -77,6 +77,9 @@ bool HostWindow_Open(int width, int height, const char *title) {
         fflush(stdout);
         return false;
     }
+    // No pointer over a fullscreen window; a click there still captures it for mouse look (HostInputSdl.cpp).
+    if (fullscreen != 0)
+        SDL_HideCursor();
     int version = SDL_GetVersion();
     printf("[sdl] SDL %d.%d.%d: window %dx%d, video driver %s, audio driver %s\n", SDL_VERSIONNUM_MAJOR(version),
            SDL_VERSIONNUM_MINOR(version), SDL_VERSIONNUM_MICRO(version), width, height, SDL_GetCurrentVideoDriver(),

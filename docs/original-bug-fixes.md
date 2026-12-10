@@ -103,6 +103,25 @@ HUD (src/action/ui/HUD.cpp):
   (textures/09c4f43a25829f60.dds, tools/texture_replacement.py) with crosshair 6's box cleared removes the dot
   without a change to the core.
 
+Animation (data, not code; found 10 Dec 2026):
+- On the rope (the player's wire mode), a dark sliver shows across the front of the player's neck under the jaw.
+  The rope sequences (`HT_Script_AnimRopeHangA/B`, `TurnA/B`, `MoveA/B`, `Grab`: 0x0400053d, 0x0400053e, 0x0400053f,
+  0x0400053b, 0x04000035, 0x04000034, 0x04000536) turn the neck (bone 4) about 148° about its vertical axis from its
+  parent (bone 3), and the head (bone 5) about 116° back, so the face points the right way. In mesh 0x020004c2
+  (`generic_head_grunt`), the ring of nape vertices 352-362 is weighted 85-90% to the neck. These vertices swing round
+  to the front, and at the bookmarked frames of `tests/demos/glitch/CastleExterior-20261210-024152.nfdemo` they lie
+  0.5-9 mm in front of the throat skin. The sliver comes from the mesh's head primitive, drawn before the body.
+  The evidence that this is the original's:
+  - The vertices were skinned on the CPU from the captured vertex data and constants, with the formula in
+    docs/anim/spec-mesh.md (blender-exports branch), and rasterised. This covered exactly the pixels of the game's
+    head draw, so the shader translation is not the cause.
+  - With `NIGHTFIRE_ORIGINAL=game` and `NIGHTFIRE_ORIGINAL_ONLY=engine.anim,player,engine.camera,engine.objects`,
+    every vertex, index and constant of every indexed draw in both frames was bit-identical to ours.
+  - The 148° is in the sequences' own neck channel.
+
+  Not fixed. A fix would change the game's data rather than its code, so it waits for the modding design (asset
+  replacement and patching).
+
 ## Driving engine
 
 ### Scheduler::Run: a fractional timeScale loses its fraction
