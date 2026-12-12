@@ -196,7 +196,7 @@ void SNDSYSI_100hzserver(void) {
             if (entry->ticks < 0)
                 v->envTicks = 0x7fffffff;
             int32_t delta = int32_t((uint32_t(entry->level) << 16) - uint32_t(v->env));
-            v->envStep = delta / v->envTicks;   // IDIV: 0 ticks in a segment faults, as in the original
+            v->envStep = v->envTicks != 0 ? delta / v->envTicks : 0;   // ours: the original divides by 0 ticks
         }
         if (changed) {
             iSNDcalcvol(voice);

@@ -476,11 +476,13 @@ void RMissileStreak::Draw() {
     model.Destruct();
 }
 
-// The GeoPrims are freed, not cleared, as the original has it.
+// The original frees the GeoPrims and keeps the pointers; ours clears them.
 // FUNC_AT(0x000a1460)
 void RMissileStreak::Kill() {
-    for (int i = 0; i < kMissileStreakTypes; i++)
+    for (int i = 0; i < kMissileStreakTypes; i++) {
         DeleteTexturedGeoPrim(MissileStreakGeoPrims[i]);
+        MissileStreakGeoPrims[i] = NULL;
+    }
 }
 
 // ---- RMuzzleFlash

@@ -463,9 +463,11 @@ void MIX_setpitch(int voice, int pitch) {
 }
 
 // out[i] += in[i] x gain, from the end: scalar until the count is a multiple of 16 with both buffers 16-byte
-// aligned, then 16 at a time. As in the original a count of 0 is not checked for.
+// aligned, then 16 at a time.
 // FUNC_AT(0x00143b40)
 void mixc(int count, float gain, const float *in, float *out) {
+    if (count <= 0)   // ours: the original goes on before the buffers
+        return;
     __m128 g = _mm_set_ss(gain);
     g = _mm_shuffle_ps(g, g, 0);
     int n = count;

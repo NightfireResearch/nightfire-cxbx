@@ -566,7 +566,7 @@ void EAGL::ViewPort::SetViewMatrix(const float *matrix) {
 }
 
 // FUNC_AT(0x000f37d0)
-EAGL::ViewPort* EAGL::ViewPort::Construct(RenderContext *context) {
+EAGL::ViewPort* EAGL::ViewPort::Construct(EAGL::RenderContext *context) {
     Extension()->Construct(this);
     Private()->Construct(this);
     previous = NULL;
@@ -579,9 +579,9 @@ EAGL::ViewPort* EAGL::ViewPort::Construct(RenderContext *context) {
     return this;
 }
 
-// ViewPort::ViewPort for a TextureRenderContext (TextureRenderContext::NewViewPort's). Ghidra: unnamed.
+// ViewPort::ViewPort for a TextureRenderContext (TextureRenderContext::NewViewPort's).
 // FUNC_AT(0x000f3860)
-EAGL::ViewPort* EAGL::ViewPort::ConstructForTexture(TextureRenderContext *context) {
+EAGL::ViewPort* EAGL::ViewPort::Construct(EAGL::TextureRenderContext *context) {
     Extension()->Construct(this);
     Private()->Construct(this);
     previous = NULL;
@@ -672,7 +672,7 @@ void EAGL::RenderContextPrivate::SetCurrentViewPort(ViewPort *viewPort) {
     owner->currentViewPort = viewPort;
 }
 
-// Unlinks, destroys and frees the viewport. One not in the list walks off the end and faults, as the original.
+// Unlinks, destroys and frees the viewport. One not in the list the original walks off the end for; ours leaves it.
 // FUNC_AT(0x000ee0a0)
 void EAGL::RenderContext::DeleteViewPort(ViewPort *viewPort) {
     ViewPort *victim = viewPorts;
@@ -682,6 +682,8 @@ void EAGL::RenderContext::DeleteViewPort(ViewPort *viewPort) {
         ViewPort *p = victim;
         while (p != NULL && p->next != viewPort)
             p = p->next;
+        if (p == NULL)   // ours: the original goes on through the list's end
+            return;
         victim = p->next;
         p->next = victim->next;
     }
@@ -730,7 +732,7 @@ EAGL::TextureRenderContext* EAGL::TextureRenderContext::Construct(Device *owner)
 // FUNC_AT(0x000f34b0)
 EAGL::ViewPort* EAGL::TextureRenderContext::NewViewPort() {
     void *memory = EaglMalloc(sizeof(ViewPort), "EAGL::Viewport new");
-    ViewPort *v = memory != NULL ? static_cast<ViewPort *>(memory)->ConstructForTexture(this) : NULL;
+    ViewPort *v = memory != NULL ? static_cast<ViewPort *>(memory)->Construct(this) : NULL;
     v->next = viewPorts;
     viewPorts = v;
     return v;
@@ -746,7 +748,8 @@ void EAGL::TextureRenderContextPrivate::SetCurrentViewPort(ViewPort *viewPort) {
     owner->currentViewPort = viewPort;
 }
 
-// As RenderContext's, but the current viewport is not cleared when it is the one deleted.
+// As RenderContext's, but the current viewport is not cleared when it is the one deleted (and ours leaves one not in
+// the list).
 // FUNC_AT(0x000f3540)
 void EAGL::TextureRenderContext::DeleteViewPort(ViewPort *viewPort) {
     ViewPort *victim = viewPorts;
@@ -756,6 +759,8 @@ void EAGL::TextureRenderContext::DeleteViewPort(ViewPort *viewPort) {
         ViewPort *p = victim;
         while (p != NULL && p->next != viewPort)
             p = p->next;
+        if (p == NULL)   // ours: the original goes on through the list's end
+            return;
         victim = p->next;
         p->next = victim->next;
     }

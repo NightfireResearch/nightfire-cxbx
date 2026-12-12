@@ -17,6 +17,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include <iterator>
+
 // ---------------------------------------------------------------------------------------------------------------
 // EAGL's render methods (docs/driving/eagl.md 2.8, 2.9, 3.3, 4.6). A RenderMethod is a packet stream - a header
 // dword (opcode << 16 | length in dwords) and operands, ended by a zero header - plus its shader variants.
@@ -392,8 +394,8 @@ void EAGL::RenderMethod::Draw(GeoPrim *prim) {
     uint32_t header = cursor->header;
     while (header != 0) {
         uint32_t length = header & 0xffff;
-        // No bounds check: an opcode above 36 calls whatever follows the table, as the original does
-        OpcodeTable[header >> 16]();
+        if ((header >> 16) < std::size(OpcodeTable))   // ours: the original calls past the table above 36
+            OpcodeTable[header >> 16]();
         cursor = Interp.packet + length;
         Interp.packet = cursor;
         header = cursor->header;

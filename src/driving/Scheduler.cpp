@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 
 // ---------------------------------------------------------------------------------------------------------------
 // The scheduler, its schedules and their task lists, the clock, and the event number tables (docs/driving-engine-
@@ -83,11 +84,15 @@ void RealClock_CleanUp() {
 
 // FUNC_AT(0x0005a5e0)
 TaskCallback RegisterEvent::LookupEvent(int event) {
+    if (event < 0 || event >= std::ssize(MakeEventCallbacks))   // ours: the original reads past the table
+        return NULL;
     return fgMakeEventCallbacks[event];
 }
 
 // FUNC_AT(0x0005a5f0)
 void* RegisterEvent::ResolveEvent(int event) {
+    if (event < 0 || event >= std::ssize(ResolveEventCallbacks))   // ours: the original reads past the table
+        return NULL;
     return fgResolveEventCallbacks[event];
 }
 
@@ -241,11 +246,13 @@ uint32_t Schedule::AddTask(int eventType, const void *staticData, unsigned short
     return numTasks++;
 }
 
-// Every bucket of the eight is searched, in use or not: a schedule with fewer buckets than the task's would read
-// through a null list, as the original does. Only the task's own bucket is reached in practice.
+// Every bucket of the eight is searched, in use or not: in a schedule with fewer buckets than the task's the
+// original reads through a null list, which ours passes over. Only the task's own bucket is reached in practice.
 // FUNC_AT(0x0005bc70)
 bool Schedule::RemoveTask(uint32_t taskNum) {
     for (int i = 0; i < kMaxBuckets; i++) {
+        if (listOfTasks[i] == NULL)
+            continue;
         TaskNode *node = listOfTasks[i]->head != NULL ? listOfTasks[i]->head->next : NULL;
         for (; node != listOfTasks[i]->head; node = node->next) {
             if (node->record.taskNum == taskNum) {
@@ -291,7 +298,9 @@ void Schedule::RunTasks(int bucket, unsigned short priority) {
             if (node->record.delayTicks != 0) {
                 node->record.delayTicks--;
             } else {
-                RegisterEvent::LookupEvent(node->record.eventType)(node->record.staticData);
+                TaskCallback callback = RegisterEvent::LookupEvent(node->record.eventType);
+                if (callback != NULL)   // ours: the original calls a null entry
+                    callback(node->record.staticData);
                 if (node->record.numTimesToFire != 0 && --node->record.numTimesToFire == 0) {
                     TaskNode *next = node->next;
                     RemoveTask(node->record.taskNum);

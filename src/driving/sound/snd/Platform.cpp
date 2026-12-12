@@ -21,6 +21,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <iterator>
+
 #ifdef _MSC_VER
 #pragma float_control(precise, on)
 #pragma fp_contract(off)
@@ -297,6 +299,15 @@ inline int ChannelCount(const Voice *v) {
 }
 inline int MixIndex(int platformVoice) {   // the MIX voice of a platform voice
     return platformVoice - MiddleVoices - HardwareVoices;
+}
+// ours: the original indexes the volume table unchecked; in the block as it does, below the block the quietest
+// level, past it the loudest
+inline int16_t VolumeAt(int index) {
+    if (index < -std::ssize(VolumeLowpassTables.beforeVolume))
+        return VolumeTable[0];
+    if (index >= int(sizeof(VolumeLowpassTables) - offsetof(VolumeLowpassTableBlock, volume)) / 2)
+        return VolumeTable[std::size(VolumeTable) - 1];
+    return VolumeTable[index];
 }
 // The volume index from a gain's high byte (the original's MOVSX byte [gains + 2k + 1])
 inline int16_t GainDb(const PlatformVoice *pv, int k) {
@@ -781,7 +792,7 @@ void SNDPLATFORM_setvol(int voice) {
         for (int i = 0; i < ChannelCount(v); i++) {
             double product = double(v->vol) * int8_t(v->progVol);   // FILD, FIMUL: a zero keeps its sign
             int index = Ftol(product * kOver127 + 0.5);
-            int16_t db = VolumeTable[index];
+            int16_t db = VolumeAt(index);
             IDirectSoundBuffer_SetVolume(PlatformVoices[v->platformVoices[i]].node->buffer, db);
         }
     } else {
@@ -932,7 +943,7 @@ int SNDPLATFORM_setfxlevel(int voice, int bus) {
     int32_t index = Ftol(double(v->fxSend) * v->vol * kOver127);
     if (ChannelCount(v) == 0)
         return 0;
-    int16_t db = VolumeTable[index >> 8];
+    int16_t db = VolumeAt(index >> 8);
     for (int i = 0; i < ChannelCount(v); i++) {
         pair.volume = db;
         pair.bin = kBinFxSend0;
@@ -1177,6 +1188,8 @@ void SNDPLATFORM_lowpass(int voice, int cutoff) {
     if (mode & (SND::kRenderHardware | SND::kRenderMode10)) {
         if (cutoff > 0x1fe0)
             cutoff = 0x1fe0;
+        else if (cutoff < -int(offsetof(VolumeLowpassTableBlock, lowpass) / 2) * 32)   // ours: not before the block
+            cutoff = 0;
         DsFilterDesc desc;
         desc.mode = 1;
         desc.coefficients[0] = LowpassTable[cutoff >> 5];

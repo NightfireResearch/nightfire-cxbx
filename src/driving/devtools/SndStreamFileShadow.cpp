@@ -33,9 +33,9 @@
 // the script's state and the fake's state) is snapshotted, run with the module's range swapped back to the
 // originals (common/xbeOriginal.h), saved, put back, run with ours, and the two compared word by word. Inside it is
 // the log of every call: each fake call with its arguments (FILESYS open/close/read/completeop/callbackop/
-// priorityop/closesync, MUTEX create/lock/unlock/destroy - which pins the lock scope - THREAD_iscurrent/yield,
-// SYNCTASK_run), every API call's result, and a hash of the STREAM header and records after each step and at
-// every lock and unlock (so a store moved across a lock boundary shows). Also
+// priorityop/closesync, MUTEX create/destroy - lock and unlock only counted, since ours holds the mutex where the
+// original does not - THREAD_iscurrent/yield, SYNCTASK_run), every API call's result, and a hash of the STREAM
+// header and records after each step. Also
 // compared: the request generation (the port's RequestGeneration, the original's copy at 0x002475fc), and whether
 // a side faulted (SEH: counted, not fatal).
 //
@@ -455,33 +455,19 @@ void FakeMutexDestroy(RealMutex *mutex) {
     Log(L_MUTEX_DESTROY, P(mutex));
 }
 
-// what the lock guards, as the lock is taken and given back: a write moved across a lock boundary shows here
-uint32_t RecordsHash() {
-    StrmInternal *s = W->stream;
-    if (s == NULL)
-        return 0;
-    uint32_t bytes = (uint32_t)(s->ringBase - (uint8_t *)s);
-    uint32_t h = HashBytes(s, bytes > kBlock ? 0x190 : bytes);
-    // and the chunk header each reader's next STREAM_get hands out
-    for (int i = 0; i < s->numReaders && i < 16 && bytes <= kBlock; i++) {
-        const uint8_t *next = (const uint8_t *)s->readers[i].next;
-        if (s->readers[i].bytes > 0 && next >= W->block && next + 8 <= W->block + kBlock)
-            h = (h ^ HashBytes(next, 8)) * 16777619u;
-    }
-    return h;
-}
-
+// The locks are counted, not logged: ours holds the mutex where the original does not (STREAM_get, the wait for
+// space, the state reads, STREAM_kill; docs/eon-quirks-in-nightfire.md), so the two sides' lock calls differ.
 void FakeMutexLock(RealMutex *mutex) {
+    (void)mutex;
     W->lockDepth++;
-    Log(L_LOCK, P(mutex), (uint32_t)W->lockDepth, RecordsHash());
 }
 
 void FakeMutexUnlock(RealMutex *mutex) {
+    (void)mutex;
     if (W->lockDepth <= 0)
         W->badUnlocks++;
     else
         W->lockDepth--;
-    Log(L_UNLOCK, P(mutex), (uint32_t)W->lockDepth, RecordsHash());
 }
 
 bool FakeIsCurrent(RealThread *thread) {

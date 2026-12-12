@@ -866,5 +866,7 @@ int SND_attrsetdef(SND::Attributes *attributes) {
 
 // FUNC_AT(0x00142e90)
 int SNDI_pantoazimuth(int pan) {
+    if (pan < 0)   // ours: the original reads before the table
+        return 0;
     return PanAzimuth[pan];
 }

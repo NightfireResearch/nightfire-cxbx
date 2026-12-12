@@ -244,8 +244,9 @@ void EAGL::Model::SetModelMatrix(const float *m) {
 }
 
 // The SHAPE image named imageName: by its long name when that is at most four characters, else by its four-
-// character name with trailing blanks removed. Quirk kept: the comparison string is cut at four characters by
-// writing a NUL into it - into the file's long name itself when that is used (past its end when it is shorter).
+// character name with trailing blanks removed. The original cuts the comparison string at four characters by
+// writing a NUL into it, into the file's long name itself when that is used (past its end when it is shorter);
+// ours cuts only the four-character name.
 // FUNC_AT(0x000e9010)
 uint8_t* EAGL::ModelFindShape(uint8_t *shapes, const char *imageName) {
     const ShapeFile *file = (const ShapeFile *)shapes;
@@ -256,6 +257,7 @@ uint8_t* EAGL::ModelFindShape(uint8_t *shapes, const char *imageName) {
         char *n = (char *)SHAPE_longname(image);
         if (n == NULL || strlen(n) > 4) {
             SHAPE_name(shapes, i, (uint32_t *)shortName);
+            shortName[4] = 0;
             for (char *c = shortName + 3; *c == ' ';) {
                 *c = 0;
                 c--;
@@ -264,7 +266,6 @@ uint8_t* EAGL::ModelFindShape(uint8_t *shapes, const char *imageName) {
             }
             n = shortName;
         }
-        n[4] = 0;
         if (strcmp(imageName, n) == 0)
             return image;
     }

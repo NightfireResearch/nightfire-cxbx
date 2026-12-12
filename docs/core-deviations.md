@@ -43,6 +43,10 @@ Taken out of the core, for the mod layer to bring back:
   that every host lists them alike.
 - The C forms of the x87 code (64-bit and non-x86 hosts) take their transcendentals from DetMath, the same bits on
   every host but not the x87's (docs/deterministic-maths.md).
+- `SNDPKTPLAY_stop` (src/driving/sound/snd/Streams.cpp) clears each stretch data pointer it frees. The original
+  keeps them, so a player stopped twice frees the same blocks again. Added 10 December 2026, as a platform fix:
+  a host's heap may not survive a double free as the Xbox's did. SndStreamShadow clears the original's after
+  each stop to match.
 - Uninitialised stack the original leaves in a record is written as zero (docs/driving/original-quirks.md,
   docs/nightfire-port-lifts.md "Departures from the original").
 

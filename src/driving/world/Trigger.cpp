@@ -51,8 +51,11 @@ void WTrigger::FireEvents(bool flag, int index, CARP::Instance *instance) {
         gEventDynamicData.hasRayShell = false;
     }
 
-    for (int i = 0; i < events->count; i++, event++)
-        RegisterEvent::LookupEvent(event->type)(event->Data());
+    for (int i = 0; i < events->count; i++, event++) {
+        TaskCallback callback = RegisterEvent::LookupEvent(event->type);
+        if (callback != NULL)   // ours: the original calls a null entry
+            callback(event->Data());
+    }
     if (flags & kOnce)
         flags &= ~kEnabled;
 }

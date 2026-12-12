@@ -83,9 +83,13 @@ static const RefCounterDestroyFn kDestroyFaderRefs = DestroyStatic_00243af8;
 static const RefCounterDestroyFn kDestroyBankRefs = DestroyStatic_00243b08;
 static const RefCounterDestroyFn kDestroyEngineRefs = DestroyStatic_00243b74;
 
-// The game's inline strcpy into a 128-byte key (unbounded, as the original's)
-static void CopyName(char *key, const char *name) {
+// The game's inline strcpy into a 128-byte key (the original's unbounded; ours cut at the key's end)
+static void CopyName(char (&key)[0x80], const char *name) {
     for (int i = 0;; i++) {
+        if (i == int(sizeof(key)) - 1) {
+            key[i] = '\0';
+            break;
+        }
         key[i] = name[i];
         if (name[i] == '\0')
             break;
